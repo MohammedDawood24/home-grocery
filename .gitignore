@@ -35,3 +35,4 @@ serviceAccount*.json
 functions/lib/
 functions/node_modules/
 .firebaserc
+*.tsbuildinfo

@@ -61,6 +61,17 @@ service cloud.firestore {
 
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
+      match /purchases/{purchaseId} {
+        allow read: if isMember(homeId);
+        allow create: if canEdit(homeId);
+        allow delete: if isAdmin(homeId);
+      }
+
+      match /priceBook/{itemKey} {
+        allow read: if isMember(homeId);
+        allow create, update: if canEdit(homeId);
+      }
+
       match /lists/{listId} {
         allow read: if isMember(homeId);
         allow create, update, delete: if canEdit(homeId);

@@ -1,14 +1,28 @@
-import { useState } from 'react'
-import { storeSearchLinks } from '../lib/prices'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useActiveHome } from '../context/HomeContext'
+import { formatINR, storeSearchLinks } from '../lib/prices'
+import type { PriceEntry } from '../lib/types-bill'
+import { watchPriceBook } from '../services/purchases'
 
 export function PricesPage() {
+  const { home } = useActiveHome()
   const [q, setQ] = useState('')
+  const [priceBook, setPriceBook] = useState<Record<string, { name: string; lastPrice: PriceEntry }>>({})
+
+  useEffect(() => watchPriceBook(home.id, setPriceBook, () => {}), [home.id])
+
   const links = q.trim() ? storeSearchLinks(q) : []
+  const matchingPrices = q.trim()
+    ? Object.values(priceBook).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
+    : []
+
+  const bookEntries = Object.values(priceBook).sort((a, b) => a.name.localeCompare(b.name))
 
   return (
     <div>
       <h1 className="mb-1 text-2xl font-bold">Prices</h1>
-      <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">Check Amazon and Flipkart before you buy.</p>
+      <p className="mb-4 text-sm text-slate-600 dark:text-slate-300">Compare Amazon, Flipkart and your offline prices.</p>
       <input
         className="input"
         type="search"
@@ -18,23 +32,50 @@ export function PricesPage() {
         onChange={(e) => setQ(e.target.value)}
       />
       <div className="mt-4 grid gap-3">
+        {matchingPrices.map((p) => (
+          <div key={p.name} className="card">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{p.name}</span>
+              <span className="text-lg font-bold text-brand-700 dark:text-brand-400">{formatINR(p.lastPrice.unitPrice)}/{p.lastPrice.unit}</span>
+            </div>
+            <p className="text-xs text-slate-500">
+              {p.lastPrice.storeName} · {p.lastPrice.date}
+            </p>
+          </div>
+        ))}
         {links.map((s) => (
           <a key={s.store} href={s.url} target="_blank" rel="noopener noreferrer" className="card flex items-center justify-between">
             <span className="font-semibold">Search {s.store}</span>
-            <span aria-hidden className="text-brand-700">
-              ↗
-            </span>
+            <span aria-hidden className="text-brand-700">↗</span>
           </a>
         ))}
       </div>
-      <div className="card mt-6 border-dashed text-sm text-slate-500">
-        <p className="font-semibold text-slate-700 dark:text-slate-200">Coming next</p>
-        <ul className="mt-1 list-disc pl-5">
-          <li>Upload SPAR and DMart bills to build your price book</li>
-          <li>Last price paid offline beside Amazon and Flipkart</li>
-          <li>Live prices and price per kg once affiliate APIs are approved</li>
-        </ul>
-      </div>
+
+      {bookEntries.length > 0 && !q.trim() && (
+        <section className="mt-6">
+          <h2 className="mb-2 font-semibold">Price book</h2>
+          <ul className="grid gap-2">
+            {bookEntries.map((p) => (
+              <li key={p.name} className="card flex items-center justify-between py-2">
+                <div>
+                  <span className="font-medium">{p.name}</span>
+                  <p className="text-xs text-slate-500">{p.lastPrice.storeName} · {p.lastPrice.date}</p>
+                </div>
+                <span className="font-semibold text-brand-700 dark:text-brand-400">
+                  {formatINR(p.lastPrice.unitPrice)}/{p.lastPrice.unit}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {bookEntries.length === 0 && (
+        <div className="card mt-6 border-dashed text-center text-sm text-slate-500">
+          <p>No offline prices yet.</p>
+          <Link to="/bills" className="text-brand-700 underline dark:text-brand-400">Upload a bill</Link> to start building your price book.
+        </div>
+      )}
     </div>
   )
 }

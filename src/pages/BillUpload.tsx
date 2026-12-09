@@ -1,0 +1,247 @@
+import { useCallback, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useActiveHome } from '../context/HomeContext'
+import { parseBillImage, type ParsedBill } from '../lib/gemini'
+import { formatINR } from '../lib/prices'
+import type { PurchaseItem } from '../lib/types-bill'
+import { savePurchase } from '../services/purchases'
+
+type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
+
+export function BillUpload() {
+  const { home, me, canEdit } = useActiveHome()
+  const navigate = useNavigate()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [stage, setStage] = useState<Stage>('pick')
+  const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const [bill, setBill] = useState<ParsedBill | null>(null)
+
+  const handleFile = useCallback(
+    async (file: File) => {
+      setError(null)
+      if (!file.type.startsWith('image/')) {
+        setError('Please select an image file.')
+        return
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setError('Image must be under 10 MB.')
+        return
+      }
+
+      const reader = new FileReader()
+      reader.onload = async () => {
+        const dataUrl = reader.result as string
+        setPreview(dataUrl)
+        setStage('scanning')
+
+        try {
+          const base64 = dataUrl.split(',')[1]
+          const parsed = await parseBillImage(base64, file.type)
+          if (!parsed.items.length) {
+            setError('Could not read any items from this image. Try a clearer photo.')
+            setStage('pick')
+            return
+          }
+          setBill(parsed)
+          setStage('review')
+        } catch (e) {
+          setError((e as Error).message)
+          setStage('pick')
+        }
+      }
+      reader.readAsDataURL(file)
+    },
+    [],
+  )
+
+  const removeItem = (idx: number) => {
+    if (!bill) return
+    setBill({ ...bill, items: bill.items.filter((_, i) => i !== idx) })
+  }
+
+  const updateItem = (idx: number, field: keyof PurchaseItem, value: string) => {
+    if (!bill) return
+    const items = [...bill.items]
+    const item = { ...items[idx] }
+    if (field === 'name') item.name = value
+    else if (field === 'unit') item.unit = value
+    else {
+      const n = parseFloat(value) || 0
+      ;(item as Record<string, unknown>)[field] = n
+    }
+    items[idx] = item
+    setBill({ ...bill, items })
+  }
+
+  const handleSave = async () => {
+    if (!bill || !bill.items.length) return
+    setStage('saving')
+    setError(null)
+    try {
+      await savePurchase(home.id, bill, me)
+      setStage('done')
+    } catch (e) {
+      setError((e as Error).message)
+      setStage('review')
+    }
+  }
+
+  if (!canEdit) {
+    return <p className="p-6 text-slate-500">You don't have permission to upload bills.</p>
+  }
+
+  return (
+    <div className="grid gap-4">
+      <h1 className="text-2xl font-bold">Upload Bill</h1>
+
+      {error && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{error}</p>
+      )}
+
+      {stage === 'pick' && (
+        <div className="card grid gap-4 text-center">
+          <p className="text-slate-600 dark:text-slate-300">
+            Take a photo of your grocery bill or choose one from your gallery.
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleFile(f)
+            }}
+          />
+          <button className="btn-primary" onClick={() => fileRef.current?.click()}>
+            Take photo or choose image
+          </button>
+          {preview && (
+            <img src={preview} alt="Bill preview" className="mx-auto max-h-48 rounded-lg object-contain" />
+          )}
+        </div>
+      )}
+
+      {stage === 'scanning' && (
+        <div className="card flex flex-col items-center gap-3 py-8">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
+          <p className="text-slate-600 dark:text-slate-300">Reading your bill with AI...</p>
+          {preview && (
+            <img src={preview} alt="Bill preview" className="mx-auto max-h-32 rounded-lg object-contain opacity-50" />
+          )}
+        </div>
+      )}
+
+      {stage === 'review' && bill && (
+        <>
+          <div className="card grid gap-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <label className="label">Store</label>
+                <input
+                  className="input"
+                  value={bill.storeName}
+                  onChange={(e) => setBill({ ...bill, storeName: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="label">Date</label>
+                <input
+                  type="date"
+                  className="input"
+                  value={bill.date}
+                  onChange={(e) => setBill({ ...bill, date: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="card">
+            <h2 className="mb-3 font-semibold">Items ({bill.items.length})</h2>
+            <ul className="grid gap-3">
+              {bill.items.map((item, idx) => (
+                <li key={idx} className="grid grid-cols-[1fr_auto] gap-2 border-b border-slate-100 pb-3 last:border-0 dark:border-slate-800">
+                  <div className="grid gap-1">
+                    <input
+                      className="input text-sm font-medium"
+                      value={item.name}
+                      onChange={(e) => updateItem(idx, 'name', e.target.value)}
+                    />
+                    <div className="flex gap-2 text-sm">
+                      <input
+                        type="number"
+                        className="input w-16"
+                        value={item.quantity}
+                        onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                      />
+                      <input
+                        className="input w-16"
+                        value={item.unit}
+                        onChange={(e) => updateItem(idx, 'unit', e.target.value)}
+                      />
+                      <span className="self-center text-slate-500">@</span>
+                      <input
+                        type="number"
+                        className="input w-20"
+                        value={item.unitPrice}
+                        onChange={(e) => updateItem(idx, 'unitPrice', e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end justify-between">
+                    <button
+                      className="text-sm text-red-500 hover:text-red-700"
+                      onClick={() => removeItem(idx)}
+                    >
+                      ✕
+                    </button>
+                    <span className="font-medium">{formatINR(item.lineTotal)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 font-semibold dark:border-slate-700">
+              <span>Total</span>
+              <span>{formatINR(bill.total)}</span>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <button className="btn-secondary flex-1" onClick={() => { setStage('pick'); setBill(null) }}>
+              Retake
+            </button>
+            <button className="btn-primary flex-1" onClick={handleSave}>
+              Save to price book
+            </button>
+          </div>
+        </>
+      )}
+
+      {stage === 'saving' && (
+        <div className="card flex items-center justify-center gap-3 py-8">
+          <div className="h-6 w-6 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
+          <span>Saving...</span>
+        </div>
+      )}
+
+      {stage === 'done' && (
+        <div className="card grid gap-3 text-center">
+          <p className="text-lg font-semibold text-brand-700 dark:text-brand-400">Bill saved!</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Items have been added to your price book. You can compare prices on the Prices tab.
+          </p>
+          <div className="flex gap-3">
+            <button className="btn-secondary flex-1" onClick={() => { setStage('pick'); setBill(null); setPreview(null) }}>
+              Upload another
+            </button>
+            <button className="btn-primary flex-1" onClick={() => navigate('/prices')}>
+              View prices
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,4 +1,8 @@
-import { storeSearchLinks } from '../lib/prices'
+import { useEffect, useState } from 'react'
+import { useActiveHome } from '../context/HomeContext'
+import { formatINR, storeSearchLinks } from '../lib/prices'
+import type { PriceEntry } from '../lib/types-bill'
+import { watchPriceBook } from '../services/purchases'
 import { Sheet } from './Sheet'
 
 interface Props {
@@ -7,11 +11,15 @@ interface Props {
   onClose: () => void
 }
 
-/**
- * MVP Compare: opens Amazon and Flipkart search for the item. Live prices and
- * the last price paid offline (from uploaded bills) come in later phases.
- */
 export function CompareSheet({ query, open, onClose }: Props) {
+  const { home } = useActiveHome()
+  const [priceBook, setPriceBook] = useState<Record<string, { name: string; lastPrice: PriceEntry }>>({})
+
+  useEffect(() => watchPriceBook(home.id, setPriceBook, () => {}), [home.id])
+
+  const q = query.toLowerCase()
+  const match = Object.values(priceBook).find((p) => p.name.toLowerCase().includes(q) || q.includes(p.name.toLowerCase()))
+
   return (
     <Sheet open={open} title={`Compare: ${query}`} onClose={onClose}>
       <div className="grid gap-3">
@@ -21,15 +29,23 @@ export function CompareSheet({ query, open, onClose }: Props) {
               <span className="block font-semibold">{s.store}</span>
               <span className="text-sm text-slate-500">Search results open in a new tab</span>
             </span>
-            <span aria-hidden className="text-brand-700">
-              ↗
-            </span>
+            <span aria-hidden className="text-brand-700">↗</span>
           </a>
         ))}
-        <div className="card border-dashed text-sm text-slate-500">
-          <span className="block font-semibold text-slate-700 dark:text-slate-200">Last paid offline</span>
-          No bills yet. Uploading SPAR or DMart bills to fill this in is coming next.
-        </div>
+        {match ? (
+          <div className="card">
+            <span className="block font-semibold text-slate-700 dark:text-slate-200">Last paid offline</span>
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-sm text-slate-500">{match.lastPrice.storeName} · {match.lastPrice.date}</span>
+              <span className="font-bold text-brand-700 dark:text-brand-400">{formatINR(match.lastPrice.unitPrice)}/{match.lastPrice.unit}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="card border-dashed text-sm text-slate-500">
+            <span className="block font-semibold text-slate-700 dark:text-slate-200">Last paid offline</span>
+            No price recorded. Upload a bill on the Bills tab to track offline prices.
+          </div>
+        )}
       </div>
     </Sheet>
   )

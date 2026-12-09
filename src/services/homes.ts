@@ -108,15 +108,12 @@ export async function joinHomeWithCode(code: string, user: User) {
     const expiresAt = data.expiresAt as Timestamp
     if (expiresAt.toMillis() < Date.now()) throw new Error('That code has expired.')
 
-    const homeRef = doc(db, 'homes', data.homeId)
-    const home = await tx.get(homeRef)
-    if (!home.exists()) throw new Error('That Home no longer exists.')
+    const homeId = data.homeId as string
+    const homeRef = doc(db, 'homes', homeId)
 
-    const memberUids = (home.get('memberUids') as string[]) ?? []
-    if (memberUids.includes(user.uid)) {
-      return { homeId: home.id, alreadyMember: true }
-    }
-
+    // Write the join — arrayUnion is idempotent so re-joining is safe.
+    // We skip reading the home doc because the joining user isn't a member
+    // yet and Firestore rules block non-member reads.
     tx.update(homeRef, {
       memberUids: arrayUnion(user.uid),
       [`members.${user.uid}`]: {
@@ -127,7 +124,7 @@ export async function joinHomeWithCode(code: string, user: User) {
       },
     })
     tx.update(inviteRef, { usedBy: user.uid, usedAt: serverTimestamp() })
-    return { homeId: home.id, alreadyMember: false }
+    return { homeId, alreadyMember: false }
   })
 }
 

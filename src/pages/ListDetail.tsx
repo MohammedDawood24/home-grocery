@@ -6,7 +6,8 @@ import { Sheet } from '../components/Sheet'
 import { useActiveHome } from '../context/HomeContext'
 import { guessCategory, parseQuickAdd } from '../lib/parse'
 import { compareQuery } from '../lib/prices'
-import { CATEGORIES, type GroceryList, type Item } from '../lib/types'
+import { CATEGORIES, type FavoriteItem, type GroceryList, type Item, type ShoppingSession } from '../lib/types'
+import { addFavorite, removeFavorite, watchFavorites } from '../services/favorites'
 import {
   addItem,
   clearChecked,
@@ -19,6 +20,7 @@ import {
   watchList,
   type ItemInput,
 } from '../services/lists'
+import { startShopping, stopShopping, watchShoppers } from '../services/shopping'
 
 function formatQty(item: Pick<Item, 'quantity' | 'unit'>) {
   if (item.unit === 'pc') return item.quantity === 1 ? '' : `×${item.quantity}`
@@ -39,9 +41,14 @@ export function ListDetail() {
   const [comparing, setComparing] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [shopping, setShopping] = useState(false)
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([])
+  const [showFavs, setShowFavs] = useState(false)
+  const [shoppers, setShoppers] = useState<ShoppingSession[]>([])
 
   useEffect(() => watchList(home.id, listId, setList), [home.id, listId])
   useEffect(() => watchItems(home.id, listId, setItems, (e) => setError(e.message)), [home.id, listId])
+  useEffect(() => watchFavorites(home.id, setFavorites, () => {}), [home.id])
+  useEffect(() => watchShoppers(home.id, listId, setShoppers, () => {}), [home.id, listId])
 
   const { groups, checked } = useMemo(() => {
     const open = items.filter((i) => !i.checked)
@@ -100,7 +107,15 @@ export function ListDetail() {
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">{list?.name ?? '…'}</h1>
         <button
           className={`rounded-full px-3 py-1.5 text-sm font-medium ${shopping ? 'bg-brand-700 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}
-          onClick={() => setShopping((s) => !s)}
+          onClick={() => {
+            if (shopping) {
+              report(stopShopping(home.id, listId, me.uid))
+              setShopping(false)
+            } else {
+              report(startShopping(home.id, listId, me))
+              setShopping(true)
+            }
+          }}
           aria-pressed={shopping}
         >
           🛒 {shopping ? 'Shopping' : 'Shop'}
@@ -114,7 +129,17 @@ export function ListDetail() {
 
       {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
 
-      {items.length === 0 && <p className="text-slate-500">Nothing here yet. Type below, for example “2 kg onion” or “milk 1 l”.</p>}
+      {shoppers.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {shoppers.map((s) => (
+            <span key={s.uid} className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-800 dark:bg-brand-900/30 dark:text-brand-200">
+              🛒 {s.name}{s.uid === me.uid ? ' (you)' : ''} is shopping
+            </span>
+          ))}
+        </div>
+      )}
+
+      {items.length === 0 && <p className="text-slate-500">Nothing here yet. Type below, for example "2 kg onion" or "milk 1 l".</p>}
       {allDone && <p className="card mb-4 text-center text-lg">🎉 All done! Everything is in the cart.</p>}
 
       <div className="grid gap-5">
@@ -166,6 +191,11 @@ export function ListDetail() {
               value={quick}
               onChange={(e) => setQuick(e.target.value)}
             />
+            {favorites.length > 0 && (
+              <button type="button" className="btn-secondary w-12 px-0" aria-label="Add from favorites" onClick={() => setShowFavs(true)}>
+                ★
+              </button>
+            )}
             <button type="button" className="btn-secondary w-12 px-0" aria-label="Add with details" onClick={() => setAdding(true)}>
               ⋯
             </button>
@@ -203,14 +233,48 @@ export function ListDetail() {
           onClose={() => setMenuOpen(false)}
           onRename={(name) => report(renameList(home.id, listId, name))}
           onDelete={async () => {
-            if (!confirm(`Delete “${list.name}” and all its items?`)) return
+            if (!confirm(`Delete "${list.name}" and all its items?`)) return
             setMenuOpen(false)
             navigate('/')
             await report(deleteList(home.id, listId))
           }}
           onShare={() => shareList(list, items)}
+          onSaveAllAsFavorites={() => {
+            const unchecked = items.filter((i) => !i.checked)
+            for (const item of unchecked) {
+              report(addFavorite(home.id, { name: item.name, quantity: item.quantity, unit: item.unit, category: item.category, note: item.note }))
+            }
+          }}
         />
       )}
+
+      <Sheet open={showFavs} title="Favorites" onClose={() => setShowFavs(false)}>
+        <div className="grid gap-2">
+          {favorites.length === 0 && <p className="text-sm text-slate-500">No favorites yet. Save items from the list menu.</p>}
+          {favorites.map((fav) => (
+            <div key={fav.id} className="flex items-center gap-2">
+              <button
+                className="flex-1 rounded-lg bg-slate-50 p-2 text-left dark:bg-slate-800"
+                onClick={() => {
+                  report(addItem(home.id, listId, me, { name: fav.name, quantity: fav.quantity, unit: fav.unit, category: fav.category, note: fav.note }))
+                  setShowFavs(false)
+                }}
+              >
+                <span className="font-medium">{fav.name}</span>
+                {fav.quantity > 1 || fav.unit !== 'pc' ? (
+                  <span className="ml-1 text-sm text-slate-500">{fav.quantity} {fav.unit}</span>
+                ) : null}
+              </button>
+              <button
+                className="text-sm text-red-500"
+                onClick={() => report(removeFavorite(home.id, fav.id))}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      </Sheet>
     </div>
   )
 }
@@ -271,6 +335,7 @@ function ListMenu({
   onRename,
   onDelete,
   onShare,
+  onSaveAllAsFavorites,
 }: {
   open: boolean
   list: GroceryList
@@ -278,6 +343,7 @@ function ListMenu({
   onRename: (name: string) => void
   onDelete: () => void
   onShare: () => void
+  onSaveAllAsFavorites: () => void
 }) {
   const [name, setName] = useState(list.name)
   return (
@@ -297,6 +363,9 @@ function ListMenu({
         <button className="btn-primary">Save name</button>
         <button type="button" className="btn-secondary" onClick={onShare}>
           Share as text (WhatsApp)
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => { onSaveAllAsFavorites(); onClose() }}>
+          Save all items as favorites
         </button>
         <button type="button" className="btn-danger" onClick={onDelete}>
           Delete list

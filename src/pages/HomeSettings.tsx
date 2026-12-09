@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useActiveHome } from '../context/HomeContext'
 import type { Role } from '../lib/types'
-import { createInvite, leaveHome, removeMember, setMemberRole, updateHomeSettings } from '../services/homes'
+import { createInvite, deleteHome, leaveHome, removeMember, setMemberRole, transferOwnership, updateDisplayName, updateHomeSettings } from '../services/homes'
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' }
 
@@ -166,6 +166,59 @@ export function HomeSettings() {
         </form>
       )}
 
+      <section className="card grid gap-3">
+        <h2 className="font-semibold">Your profile</h2>
+        <div>
+          <label className="label" htmlFor="s-display">Display name</label>
+          <input
+            id="s-display"
+            className="input"
+            maxLength={60}
+            defaultValue={home.members[me.uid]?.displayName ?? ''}
+            onBlur={(e) => {
+              const val = e.target.value.trim()
+              if (val && val !== home.members[me.uid]?.displayName) {
+                run(async () => {
+                  await updateDisplayName(home.id, me.uid, val)
+                  setMessage('Display name updated.')
+                })
+              }
+            }}
+          />
+        </div>
+      </section>
+
+      {isOwner && members.length > 1 && (
+        <section className="card grid gap-3">
+          <h2 className="font-semibold">Transfer ownership</h2>
+          <p className="text-sm text-slate-500">Hand this Home to another member. You will become an admin.</p>
+          <select
+            className="input"
+            defaultValue=""
+            disabled={busy}
+            onChange={(e) => {
+              const targetUid = e.target.value
+              if (!targetUid) return
+              const target = home.members[targetUid]
+              if (!confirm(`Transfer ownership of "${home.name}" to ${target.displayName}? You will become an admin.`)) {
+                e.target.value = ''
+                return
+              }
+              run(async () => {
+                await transferOwnership(home.id, targetUid)
+                setMessage(`Ownership transferred to ${target.displayName}.`)
+              })
+              e.target.value = ''
+            }}
+          >
+            <option value="">Choose a member...</option>
+            {members.filter(([uid]) => uid !== me.uid).map(([uid, m]) => (
+              <option key={uid} value={uid}>{m.displayName}</option>
+            ))}
+          </select>
+        </section>
+      )}
+
       {message && <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>}
 
       <section className="grid gap-3">
@@ -177,7 +230,7 @@ export function HomeSettings() {
             className="btn-danger"
             disabled={busy}
             onClick={() => {
-              if (!confirm(`Leave “${home.name}”?`)) return
+              if (!confirm(`Leave "${home.name}"?`)) return
               run(async () => {
                 await leaveHome(home.id, me.uid)
                 navigate('/')
@@ -185,6 +238,21 @@ export function HomeSettings() {
             }}
           >
             Leave this Home
+          </button>
+        )}
+        {isOwner && (
+          <button
+            className="btn-danger"
+            disabled={busy}
+            onClick={() => {
+              if (!confirm(`Delete "${home.name}" and all its data? This cannot be undone.`)) return
+              run(async () => {
+                await deleteHome(home.id)
+                navigate('/')
+              })
+            }}
+          >
+            Delete this Home
           </button>
         )}
         <button className="btn-secondary" onClick={() => signOutUser()}>

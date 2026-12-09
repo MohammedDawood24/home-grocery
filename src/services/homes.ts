@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth'
 import {
   addDoc,
   collection,
+  deleteDoc,
   deleteField,
   doc,
   onSnapshot,
@@ -111,9 +112,27 @@ export async function removeMember(homeId: string, targetUid: string) {
   await call({ homeId, targetUid })
 }
 
+export async function transferOwnership(homeId: string, newOwnerUid: string) {
+  const call = httpsCallable<{ homeId: string; newOwnerUid: string }, { success: boolean }>(
+    functions,
+    'transferOwnership',
+  )
+  await call({ homeId, newOwnerUid })
+}
+
+export async function deleteHome(homeId: string) {
+  await deleteDoc(doc(db, 'homes', homeId))
+}
+
 export async function leaveHome(homeId: string, uid: string) {
   await updateDoc(doc(db, 'homes', homeId), {
     memberUids: arrayRemove(uid),
     [`members.${uid}`]: deleteField(),
+  })
+}
+
+export async function updateDisplayName(homeId: string, uid: string, displayName: string) {
+  await updateDoc(doc(db, 'homes', homeId), {
+    [`members.${uid}.displayName`]: displayName.trim(),
   })
 }

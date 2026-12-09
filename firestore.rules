@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // Everything household-specific lives under homes/{homeId}. A user can read it
-// only when their uid is in that Home's memberUids. Joining a Home goes through
-// the joinHome Cloud Function, so clients never add themselves to memberUids.
+// only when their uid is in that Home's memberUids. Joining uses a client-side
+// transaction that validates the invite code and adds the user as a member.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -65,6 +65,38 @@ service cloud.firestore {
         && !(request.auth.uid in request.resource.data.members)
         && resource.data.members.diff(request.resource.data.members).affectedKeys().hasOnly([request.auth.uid]);
 
+      // A signed-in user can join by adding only themselves to memberUids and
+      // members with role 'member'. The invite is validated client-side in a
+      // transaction; the rule ensures they can only add themselves.
+      allow update: if signedIn()
+        && !(request.auth.uid in resource.data.memberUids)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members'])
+        && request.resource.data.memberUids.toSet() == resource.data.memberUids.toSet().union([request.auth.uid].toSet())
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.members[request.auth.uid].role == 'member';
+
+      // Owner/admin can change a member's role (not ownership).
+      allow update: if isAdmin(homeId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().size() == 1
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.memberUids == resource.data.memberUids;
+
+      // Owner can remove a member (not themselves).
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members'])
+        && request.resource.data.memberUids.toSet() == resource.data.memberUids.toSet().difference(request.resource.data.diff(resource.data).affectedKeys())
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+
+      // Owner can transfer ownership.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ownerUid', 'members'])
+        && request.resource.data.ownerUid != request.auth.uid
+        && request.auth.uid in resource.data.memberUids
+        && request.resource.data.ownerUid in resource.data.memberUids;
+
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
 
       match /favorites/{favId} {
@@ -111,16 +143,21 @@ service cloud.firestore {
       }
     }
 
-    // Invite codes. Owner and admins create and see them; redeeming one
-    // happens only in the joinHome Cloud Function (Admin SDK).
+    // Invite codes. Any signed-in user can read to validate; admins create;
+    // the joining user marks it used in a transaction.
     match /invites/{code} {
-      allow read: if signedIn() && isAdmin(resource.data.homeId);
+      allow read: if signedIn();
       allow create: if signedIn()
         && isAdmin(request.resource.data.homeId)
         && request.resource.data.createdBy == request.auth.uid
         && code.matches('^[A-Z0-9]{6}$')
         && request.resource.data.expiresAt <= request.time + duration.value(48, 'h')
         && !('usedBy' in request.resource.data);
+      allow update: if signedIn()
+        && !('usedBy' in resource.data)
+        && resource.data.expiresAt > request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedBy == request.auth.uid;
       allow delete: if signedIn() && isAdmin(resource.data.homeId);
     }
   }

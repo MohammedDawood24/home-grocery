@@ -221,7 +221,7 @@ export function HomeSettings() {
                 return
               }
               run(async () => {
-                await transferOwnership(home.id, targetUid)
+                await transferOwnership(home.id, me.uid, targetUid)
                 setMessage(t('transferredMessage', { name: target.displayName }))
               })
               e.target.value = ''

@@ -1,0 +1,122 @@
+# GharList: Home Grocery
+
+A shared grocery list for your home, installable on Android and iPhone as a PWA.
+Everyone in a Home sees the same lists in real time, ticks items off as they shop,
+and can check Amazon and Flipkart prices before buying.
+
+Built with React + Vite + TypeScript, Tailwind CSS, and Firebase (Auth, Firestore,
+Cloud Functions, Hosting).
+
+## What works today
+
+- **Google sign-in** (Firebase Auth). Phone OTP can be added later.
+- **Homes**: create a Home, switch between several from the top bar, invite family
+  with a 6-character code (single use, valid 48 hours) shared via WhatsApp, join by code,
+  leave a Home. Roles: owner, admin, member, viewer.
+- **Lists**: several lists per Home (Weekly, Monthly, Party) with progress bars;
+  rename, delete, share as text.
+- **Items**: quick-add that understands `2 kg onion`, `milk 1 l`, `6 eggs`; Indian units
+  (kg, g, l, ml, packet, dozen, bunch); auto category with aisle-order grouping; brand note;
+  who added and who bought; tick syncs to everyone instantly; shopping mode.
+- **Offline**: Firestore offline persistence plus a service worker, so the list works
+  in a basement supermarket and syncs later.
+- **Install**: install prompt on Android, Share > Add to Home Screen guide on iPhone.
+- **Price check**: per item, opens Amazon.in and Flipkart search.
+
+## Coming next
+
+1. Invoice upload for SPAR, DMart and local shops, with OCR and a review screen.
+2. Purchase history and a household price book.
+3. Compare screen with Amazon, Flipkart and last price paid offline side by side.
+4. Live Amazon and Flipkart prices once affiliate API access is approved.
+
+## Project layout
+
+```
+src/
+  lib/          Firebase setup, types, quick-add parser, price links
+  context/      Auth and active-Home state
+  services/     Firestore reads and writes (homes, lists, items)
+  components/   Layout, bottom sheets, install banner
+  pages/        Sign in, onboarding, lists, list detail, prices, Home settings
+functions/      Cloud Functions (joinHome), region asia-south1
+firestore.rules Security rules: data is readable only by members of its Home
+firebase.json   Hosting, Firestore, Functions and emulator config
+```
+
+### Data model
+
+```
+users/{uid}
+homes/{homeId}                 name, city, pincode, ownerUid, memberUids[], members{uid: {role, displayName}}
+homes/{homeId}/lists/{listId}  name, createdBy, createdAt
+  items/{itemId}               name, quantity, unit, category, note, checked, addedBy, checkedBy
+invites/{code}                 homeId, createdBy, expiresAt, usedBy
+```
+
+Clients can never add themselves to a Home. Joining goes through the `joinHome`
+callable function, which checks the invite code.
+
+## Setup
+
+Requires Node 22+ (Node 24 recommended; the Firebase SDK's engines field asks for it).
+
+```bash
+npm install
+npm --prefix functions install
+```
+
+### 1. Create the Firebase project (one time)
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project.
+2. **Build > Authentication**: enable the **Google** provider.
+3. **Build > Firestore Database**: create a database in **asia-south1 (Mumbai)**.
+4. **Project settings > General > Your apps**: add a **Web app** and copy its config.
+5. Cloud Functions need the **Blaze (pay as you go)** plan. At family scale the cost is
+   close to zero; set a budget alert under Billing.
+
+### 2. Local config (never committed)
+
+```bash
+cp .env.example .env.local        # fill in the web app config values
+cp .firebaserc.example .firebaserc # set your project id
+```
+
+`.env.local` and `.firebaserc` are git-ignored.
+
+### 3. Run locally
+
+Against the local Firebase emulators (no real project needed, includes a test sign-in):
+
+```bash
+# terminal 1
+npm --prefix functions run build
+npx firebase-tools emulators:start --only auth,firestore,functions --project demo-home-grocery
+
+# terminal 2: with VITE_USE_EMULATORS=true and VITE_FIREBASE_PROJECT_ID=demo-home-grocery in .env.local
+npm run dev
+```
+
+Against your real Firebase project: set `VITE_USE_EMULATORS=false` and run `npm run dev`.
+
+To try it on your phone on the same Wi-Fi: `npm run dev -- --host`, then open the shown
+network address. (Install as an app needs HTTPS, so use the deployed site for that.)
+
+### 4. Deploy
+
+```bash
+npm run build
+npx firebase-tools deploy   # hosting, firestore rules, functions
+```
+
+Then open `https://<project-id>.web.app` on your phone and add it to the home screen.
+In **Authentication > Settings > Authorized domains**, make sure your hosting domain is listed.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server |
+| `npm run build` | Type check and production build (with service worker) |
+| `npm run preview` | Serve the production build |
+| `npm run lint` | oxlint |

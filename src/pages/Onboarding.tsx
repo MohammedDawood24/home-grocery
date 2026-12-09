@@ -30,7 +30,9 @@ export function Onboarding() {
       navigate('/', { replace: true })
     } catch (e: unknown) {
       const err = e as { code?: string; message?: string }
-      if (err.code === 'functions/internal' || err.message?.startsWith('internal')) {
+      if (err.code === 'permission-denied') {
+        setError('Permission denied. The home owner may need to update security rules.')
+      } else if (err.code === 'unavailable' || err.message?.includes('Failed to fetch')) {
         setError('Could not reach the server. Please check your internet connection and try again.')
       } else {
         setError(err.message ?? 'Something went wrong.')

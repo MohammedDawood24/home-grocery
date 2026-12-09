@@ -1,14 +1,42 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
 import { parseBillImage, type ParsedBill } from '../lib/gemini'
 import { formatINR } from '../lib/prices'
+import type { Category, GroceryList, Unit } from '../lib/types'
 import type { PurchaseItem } from '../lib/types-bill'
 import { createNotification } from '../services/notifications'
+import { addItem, watchLists } from '../services/lists'
 import { savePurchase } from '../services/purchases'
 
 type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
+
+const UNIT_MAP: Record<string, Unit> = {
+  kg: 'kg', g: 'g', l: 'l', ml: 'ml', pc: 'pc', pcs: 'pc',
+  packet: 'packet', pack: 'packet', dozen: 'dozen', bunch: 'bunch',
+}
+
+function toUnit(raw: string): Unit {
+  return UNIT_MAP[raw.toLowerCase()] ?? 'pc'
+}
+
+function guessCategory(name: string): Category {
+  const n = name.toLowerCase()
+  if (/milk|curd|paneer|cheese|butter|ghee|yogurt|dahi/.test(n)) return 'Dairy'
+  if (/bread|bun|cake|biscuit|rusk|pav/.test(n)) return 'Bakery'
+  if (/rice|atta|flour|dal|oil|sugar|salt|maida|rava|sooji|poha/.test(n)) return 'Staples'
+  if (/masala|turmeric|chili|pepper|cumin|jeera|garam|coriander|haldi/.test(n)) return 'Spices'
+  if (/chips|namkeen|biscuit|chocolate|sweet|candy/.test(n)) return 'Snacks'
+  if (/juice|tea|coffee|water|cola|soda|drink/.test(n)) return 'Beverages'
+  if (/frozen|ice cream/.test(n)) return 'Frozen'
+  if (/chicken|mutton|fish|egg|prawn|meat/.test(n)) return 'Meat & Fish'
+  if (/soap|shampoo|paste|brush|cream|lotion|deo/.test(n)) return 'Personal care'
+  if (/detergent|cleaner|phenyl|wipe|mop|broom/.test(n)) return 'Cleaning'
+  if (/apple|banana|mango|grape|orange|papaya|guava|pomegranate|lemon|fruit/.test(n)) return 'Fruits'
+  if (/onion|tomato|potato|carrot|beans|capsicum|cabbage|spinach|palak|gourd|brinjal|vegetable|sabzi/.test(n)) return 'Vegetables'
+  return 'Other'
+}
 
 export function BillUpload() {
   const { home, me, canEdit } = useActiveHome()
@@ -19,6 +47,17 @@ export function BillUpload() {
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
   const [bill, setBill] = useState<ParsedBill | null>(null)
+  const [lists, setLists] = useState<GroceryList[]>([])
+  const [selectedListId, setSelectedListId] = useState<string>('')
+  const [addToList, setAddToList] = useState(true)
+  const [addedCount, setAddedCount] = useState(0)
+
+  useEffect(() => {
+    return watchLists(home.id, (l) => {
+      setLists(l)
+      if (!selectedListId && l.length) setSelectedListId(l[0].id)
+    }, () => {})
+  }, [home.id, selectedListId])
 
   const handleFile = useCallback(
     async (file: File) => {
@@ -83,6 +122,22 @@ export function BillUpload() {
     setError(null)
     try {
       await savePurchase(home.id, bill, me)
+
+      if (addToList && selectedListId) {
+        let count = 0
+        for (const item of bill.items) {
+          await addItem(home.id, selectedListId, me, {
+            name: item.name,
+            quantity: item.quantity,
+            unit: toUnit(item.unit),
+            category: guessCategory(item.name),
+            note: `${formatINR(item.unitPrice)}/${item.unit} from ${bill.storeName}`,
+          })
+          count++
+        }
+        setAddedCount(count)
+      }
+
       createNotification(home.id, 'bill_uploaded', me.uid, me.name, `${me.name} uploaded a bill from ${bill.storeName}`)
       setStage('done')
     } catch (e) {
@@ -162,6 +217,31 @@ export function BillUpload() {
             </div>
           </div>
 
+          {lists.length > 0 && (
+            <div className="card grid gap-3">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={addToList}
+                  onChange={(e) => setAddToList(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                />
+                <span className="font-medium">{t('addItemsToList')}</span>
+              </label>
+              {addToList && (
+                <select
+                  className="input"
+                  value={selectedListId}
+                  onChange={(e) => setSelectedListId(e.target.value)}
+                >
+                  {lists.map((l) => (
+                    <option key={l.id} value={l.id}>{l.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+
           <div className="card">
             <h2 className="mb-3 font-semibold">{t('items', { count: bill.items.length })}</h2>
             <ul className="grid gap-3">
@@ -217,7 +297,7 @@ export function BillUpload() {
               {t('retake')}
             </button>
             <button className="btn-primary flex-1" onClick={handleSave}>
-              {t('saveToPriceBook')}
+              {addToList && selectedListId ? t('saveAndAddToList') : t('saveToPriceBook')}
             </button>
           </div>
         </>
@@ -236,8 +316,13 @@ export function BillUpload() {
           <p className="text-sm text-slate-600 dark:text-slate-300">
             {t('billSavedDesc')}
           </p>
+          {addedCount > 0 && (
+            <p className="text-sm text-brand-600 dark:text-brand-400">
+              {t('itemsAddedToList', { count: addedCount, list: lists.find((l) => l.id === selectedListId)?.name ?? '' })}
+            </p>
+          )}
           <div className="flex gap-3">
-            <button className="btn-secondary flex-1" onClick={() => { setStage('pick'); setBill(null); setPreview(null) }}>
+            <button className="btn-secondary flex-1" onClick={() => { setStage('pick'); setBill(null); setPreview(null); setAddedCount(0) }}>
               {t('uploadAnother')}
             </button>
             <button className="btn-primary flex-1" onClick={() => navigate('/prices')}>

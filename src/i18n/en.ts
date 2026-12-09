@@ -125,6 +125,8 @@ const en = {
   noPermissionBills: "You don't have permission to upload bills.",
   billPhotoPrompt: 'Take a photo of your grocery bill or choose one from your gallery.',
   takePhotoOrChoose: 'Take photo or choose image',
+  takePhoto: 'Take photo',
+  chooseFromGallery: 'Choose from gallery',
   selectImageFile: 'Please select an image file.',
   imageUnder10MB: 'Image must be under 10 MB.',
   couldNotReadItems: 'Could not read any items from this image. Try a clearer photo.',

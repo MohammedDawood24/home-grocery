@@ -42,7 +42,8 @@ export function BillUpload() {
   const { home, me, canEdit } = useActiveHome()
   const navigate = useNavigate()
   const { t } = useI18n()
-  const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
   const [stage, setStage] = useState<Stage>('pick')
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -164,7 +165,7 @@ export function BillUpload() {
             {t('billPhotoPrompt')}
           </p>
           <input
-            ref={fileRef}
+            ref={cameraRef}
             type="file"
             accept="image/*"
             capture="environment"
@@ -174,9 +175,24 @@ export function BillUpload() {
               if (f) handleFile(f)
             }}
           />
-          <button className="btn-primary" onClick={() => fileRef.current?.click()}>
-            {t('takePhotoOrChoose')}
-          </button>
+          <input
+            ref={galleryRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleFile(f)
+            }}
+          />
+          <div className="flex gap-3">
+            <button className="btn-primary flex-1" onClick={() => cameraRef.current?.click()}>
+              {t('takePhoto')}
+            </button>
+            <button className="btn-secondary flex-1" onClick={() => galleryRef.current?.click()}>
+              {t('chooseFromGallery')}
+            </button>
+          </div>
           {preview && (
             <img src={preview} alt="Bill preview" className="mx-auto max-h-48 rounded-lg object-contain" />
           )}

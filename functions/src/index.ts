@@ -6,7 +6,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 type Role = 'owner' | 'admin' | 'member' | 'viewer';
 
 initializeApp();
-setGlobalOptions({ region: 'asia-south1', maxInstances: 5 });
+setGlobalOptions({ region: 'asia-south1', maxInstances: 5, invoker: 'public' });
 
 const db = getFirestore();
 

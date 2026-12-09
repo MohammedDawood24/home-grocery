@@ -5,6 +5,7 @@ import { useI18n } from '../context/I18nContext'
 import { parseBillImage, type ParsedBill } from '../lib/gemini'
 import { formatINR } from '../lib/prices'
 import type { PurchaseItem } from '../lib/types-bill'
+import { createNotification } from '../services/notifications'
 import { savePurchase } from '../services/purchases'
 
 type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
@@ -82,6 +83,7 @@ export function BillUpload() {
     setError(null)
     try {
       await savePurchase(home.id, bill, me)
+      createNotification(home.id, 'bill_uploaded', me.uid, me.name, `${me.name} uploaded a bill from ${bill.storeName}`)
       setStage('done')
     } catch (e) {
       setError((e as Error).message)

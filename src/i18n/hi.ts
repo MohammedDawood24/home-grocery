@@ -15,6 +15,7 @@ const hi = {
   home: 'होम',
   lists: 'सूचियाँ',
   bills: 'बिल',
+  history: 'इतिहास',
   prices: 'दाम',
   synced: 'सिंक हो गया',
   offline: 'ऑफ़लाइन',
@@ -138,9 +139,25 @@ const hi = {
   uploadBillLink: 'बिल अपलोड करें',
   uploadBillToStart: 'अपनी प्राइस बुक बनाना शुरू करें।',
 
+  tapForTrend: 'दाम का रुझान देखने के लिए सामान पर टैप करें',
+
   searchResultsNewTab: 'खोज परिणाम नए टैब में खुलेंगे',
   lastPaidOffline: 'आख़िरी ऑफ़लाइन भुगतान',
   noPriceRecorded: 'कोई दाम दर्ज नहीं। बिल टैब पर बिल अपलोड करें।',
+
+  notifications: 'सूचनाएँ',
+  noNotifications: 'अभी तक कोई सूचना नहीं।',
+  justNow: 'अभी',
+  minutesAgo: '{count} मि. पहले',
+  hoursAgo: '{count} घं. पहले',
+  daysAgo: '{count} दि. पहले',
+
+  purchaseHistory: 'खरीदारी इतिहास',
+  noPurchasesYet: 'अभी तक कोई खरीदारी नहीं।',
+  noPurchasesDesc: 'अपनी खरीदारी ट्रैक करने के लिए बिल टैब पर बिल अपलोड करें।',
+  totalPurchases: '{count} खरीदारी',
+  itemCount: '{count} सामान',
+  uploadedBy: '{name} द्वारा अपलोड',
 
   addToHomeScreen: 'घरलिस्ट को होम स्क्रीन पर जोड़ें',
   installAndroidDesc: 'यह ऐप की तरह खुलता है और दुकान में ऑफ़लाइन काम करता है।',

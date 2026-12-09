@@ -21,6 +21,7 @@ import {
   watchList,
   type ItemInput,
 } from '../services/lists'
+import { createNotification } from '../services/notifications'
 import { startShopping, stopShopping, watchShoppers } from '../services/shopping'
 
 function formatQty(item: Pick<Item, 'quantity' | 'unit'>) {
@@ -115,6 +116,7 @@ export function ListDetail() {
               setShopping(false)
             } else {
               report(startShopping(home.id, listId, me))
+              createNotification(home.id, 'shopping_started', me.uid, me.name, `${me.name} started shopping`)
               setShopping(true)
             }
           }}

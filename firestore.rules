@@ -81,6 +81,18 @@ service cloud.firestore {
       match /priceBook/{itemKey} {
         allow read: if isMember(homeId);
         allow create, update: if canEdit(homeId);
+
+        match /history/{entryId} {
+          allow read: if isMember(homeId);
+          allow create: if canEdit(homeId);
+        }
+      }
+
+      match /notifications/{notifId} {
+        allow read: if isMember(homeId);
+        allow create: if canEdit(homeId);
+        allow update: if isMember(homeId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy']);
       }
 
       match /lists/{listId} {

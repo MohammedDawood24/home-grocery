@@ -15,6 +15,7 @@ const ur = {
   home: 'ہوم',
   lists: 'فہرستیں',
   bills: 'بل',
+  history: 'تاریخ',
   prices: 'قیمتیں',
   synced: 'سنک ہو گیا',
   offline: 'آف لائن',
@@ -138,9 +139,25 @@ const ur = {
   uploadBillLink: 'بل اپ لوڈ کریں',
   uploadBillToStart: 'اپنی قیمت کتاب بنانا شروع کریں۔',
 
+  tapForTrend: 'قیمت کا رجحان دیکھنے کے لیے آئٹم پر ٹیپ کریں',
+
   searchResultsNewTab: 'تلاش کے نتائج نئے ٹیب میں کھلیں گے',
   lastPaidOffline: 'آخری آف لائن ادائیگی',
   noPriceRecorded: 'کوئی قیمت درج نہیں۔ بل ٹیب پر بل اپ لوڈ کریں۔',
+
+  notifications: 'اطلاعات',
+  noNotifications: 'ابھی تک کوئی اطلاع نہیں۔',
+  justNow: 'ابھی',
+  minutesAgo: '{count} منٹ پہلے',
+  hoursAgo: '{count} گھنٹے پہلے',
+  daysAgo: '{count} دن پہلے',
+
+  purchaseHistory: 'خریداری کی تاریخ',
+  noPurchasesYet: 'ابھی تک کوئی خریداری نہیں۔',
+  noPurchasesDesc: 'اپنی خریداری ٹریک کرنے کے لیے بل ٹیب پر بل اپ لوڈ کریں۔',
+  totalPurchases: '{count} خریداری',
+  itemCount: '{count} اشیاء',
+  uploadedBy: '{name} کی طرف سے اپ لوڈ',
 
   addToHomeScreen: 'گھرلسٹ کو ہوم سکرین پر شامل کریں',
   installAndroidDesc: 'یہ ایپ کی طرح کھلتا ہے اور دکان میں آف لائن کام کرتا ہے۔',

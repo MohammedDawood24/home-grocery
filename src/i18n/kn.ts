@@ -15,6 +15,7 @@ const kn = {
   home: 'ಹೋಮ್',
   lists: 'ಪಟ್ಟಿಗಳು',
   bills: 'ಬಿಲ್‌ಗಳು',
+  history: 'ಇತಿಹಾಸ',
   prices: 'ಬೆಲೆಗಳು',
   synced: 'ಸಿಂಕ್ ಆಗಿದೆ',
   offline: 'ಆಫ್‌ಲೈನ್',
@@ -138,9 +139,25 @@ const kn = {
   uploadBillLink: 'ಬಿಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
   uploadBillToStart: 'ನಿಮ್ಮ ಬೆಲೆ ಪುಸ್ತಕ ನಿರ್ಮಿಸಲು ಪ್ರಾರಂಭಿಸಿ.',
 
+  tapForTrend: 'ಬೆಲೆ ಪ್ರವೃತ್ತಿ ನೋಡಲು ವಸ್ತುವನ್ನು ಟ್ಯಾಪ್ ಮಾಡಿ',
+
   searchResultsNewTab: 'ಹುಡುಕಾಟ ಫಲಿತಾಂಶ ಹೊಸ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ತೆರೆಯುತ್ತದೆ',
   lastPaidOffline: 'ಕೊನೆಯ ಆಫ್‌ಲೈನ್ ಪಾವತಿ',
   noPriceRecorded: 'ಯಾವ ಬೆಲೆಯೂ ದಾಖಲಾಗಿಲ್ಲ. ಬಿಲ್ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಬಿಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+
+  notifications: 'ಅಧಿಸೂಚನೆಗಳು',
+  noNotifications: 'ಇನ್ನೂ ಯಾವ ಅಧಿಸೂಚನೆಯೂ ಇಲ್ಲ.',
+  justNow: 'ಈಗಷ್ಟೇ',
+  minutesAgo: '{count} ನಿ. ಹಿಂದೆ',
+  hoursAgo: '{count} ಗಂ. ಹಿಂದೆ',
+  daysAgo: '{count} ದಿ. ಹಿಂದೆ',
+
+  purchaseHistory: 'ಖರೀದಿ ಇತಿಹಾಸ',
+  noPurchasesYet: 'ಇನ್ನೂ ಯಾವ ಖರೀದಿಯೂ ಇಲ್ಲ.',
+  noPurchasesDesc: 'ನಿಮ್ಮ ಖರೀದಿಗಳನ್ನು ಟ್ರ್ಯಾಕ್ ಮಾಡಲು ಬಿಲ್ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಬಿಲ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+  totalPurchases: '{count} ಖರೀದಿಗಳು',
+  itemCount: '{count} ವಸ್ತುಗಳು',
+  uploadedBy: '{name} ಅಪ್‌ಲೋಡ್ ಮಾಡಿದವರು',
 
   addToHomeScreen: 'ಘರ್‌ಲಿಸ್ಟ್ ಅನ್ನು ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ಗೆ ಸೇರಿಸಿ',
   installAndroidDesc: 'ಇದು ಆಪ್‌ನಂತೆ ತೆರೆಯುತ್ತದೆ ಮತ್ತು ಅಂಗಡಿಯಲ್ಲಿ ಆಫ್‌ಲೈನ್ ಕೆಲಸ ಮಾಡುತ್ತದೆ.',

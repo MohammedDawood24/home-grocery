@@ -18,6 +18,7 @@ const en = {
   home: 'Home',
   lists: 'Lists',
   bills: 'Bills',
+  history: 'History',
   prices: 'Prices',
   synced: 'Synced',
   offline: 'Offline',
@@ -150,10 +151,28 @@ const en = {
   uploadBillLink: 'Upload a bill',
   uploadBillToStart: 'to start building your price book.',
 
+  tapForTrend: 'Tap an item to see its price trend',
+
   // Compare sheet
   searchResultsNewTab: 'Search results open in a new tab',
   lastPaidOffline: 'Last paid offline',
   noPriceRecorded: 'No price recorded. Upload a bill on the Bills tab to track offline prices.',
+
+  // Purchase history
+  purchaseHistory: 'Purchase History',
+  noPurchasesYet: 'No purchases yet.',
+  noPurchasesDesc: 'Upload a bill on the Bills tab to start tracking your purchases.',
+  totalPurchases: '{count} purchases',
+  itemCount: '{count} items',
+  uploadedBy: 'Uploaded by {name}',
+
+  // Notifications
+  notifications: 'Notifications',
+  noNotifications: 'No notifications yet.',
+  justNow: 'just now',
+  minutesAgo: '{count}m ago',
+  hoursAgo: '{count}h ago',
+  daysAgo: '{count}d ago',
 
   // Install banner
   addToHomeScreen: 'Add GharList to your home screen',

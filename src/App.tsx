@@ -9,6 +9,7 @@ import { ListDetail } from './pages/ListDetail'
 import { ListsPage } from './pages/ListsPage'
 import { Onboarding } from './pages/Onboarding'
 import { PricesPage } from './pages/PricesPage'
+import { PurchaseHistory } from './pages/PurchaseHistory'
 import { BillUpload } from './pages/BillUpload'
 import { SignIn } from './pages/SignIn'
 
@@ -52,6 +53,7 @@ function SignedInApp() {
           <Route index element={<ListsPage />} />
           <Route path="/lists/:listId" element={<ListDetail />} />
           <Route path="/bills" element={<BillUpload />} />
+          <Route path="/history" element={<PurchaseHistory />} />
           <Route path="/prices" element={<PricesPage />} />
           <Route path="/home" element={<HomeSettings />} />
           <Route path="*" element={<Navigate to="/" replace />} />

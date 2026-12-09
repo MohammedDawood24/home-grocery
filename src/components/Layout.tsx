@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
+import { NotificationBell } from './NotificationBell'
 import { useOnline } from './useOnline'
 
 export function Layout() {
@@ -12,6 +13,7 @@ export function Layout() {
   const tabs = [
     { to: '/', label: t('lists'), icon: '📝', end: true },
     { to: '/bills', label: t('bills'), icon: '🧾', end: false },
+    { to: '/history', label: t('history'), icon: '📋', end: false },
     { to: '/prices', label: t('prices'), icon: '₹', end: false },
     { to: '/home', label: t('home'), icon: '🏠', end: false },
   ]
@@ -42,6 +44,7 @@ export function Layout() {
             ))}
             <option value="__new">{t('createOrJoinHome')}</option>
           </select>
+          <NotificationBell />
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
               online
@@ -60,7 +63,7 @@ export function Layout() {
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-        <div className="mx-auto grid max-w-lg grid-cols-4">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
           {tabs.map((tab) => (
             <NavLink
               key={tab.to}

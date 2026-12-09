@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PriceChart } from '../components/PriceChart'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
 import { formatINR, storeSearchLinks } from '../lib/prices'
 import type { PriceEntry } from '../lib/types-bill'
-import { watchPriceBook } from '../services/purchases'
+import { getPriceHistory, watchPriceBook } from '../services/purchases'
 
 export function PricesPage() {
   const { home } = useActiveHome()
   const { t } = useI18n()
   const [q, setQ] = useState('')
   const [priceBook, setPriceBook] = useState<Record<string, { name: string; lastPrice: PriceEntry }>>({})
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const [historyCache, setHistoryCache] = useState<Record<string, PriceEntry[]>>({})
 
   useEffect(() => watchPriceBook(home.id, setPriceBook, () => {}), [home.id])
 
@@ -19,7 +22,16 @@ export function PricesPage() {
     ? Object.values(priceBook).filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
     : []
 
-  const bookEntries = Object.values(priceBook).sort((a, b) => a.name.localeCompare(b.name))
+  const bookEntries = Object.entries(priceBook).sort(([, a], [, b]) => a.name.localeCompare(b.name))
+
+  const toggleHistory = async (key: string) => {
+    if (expandedKey === key) { setExpandedKey(null); return }
+    setExpandedKey(key)
+    if (!historyCache[key]) {
+      const h = await getPriceHistory(home.id, key)
+      setHistoryCache((c) => ({ ...c, [key]: h }))
+    }
+  }
 
   return (
     <div>
@@ -55,17 +67,28 @@ export function PricesPage() {
 
       {bookEntries.length > 0 && !q.trim() && (
         <section className="mt-6">
-          <h2 className="mb-2 font-semibold">{t('priceBook')}</h2>
+          <h2 className="mb-1 font-semibold">{t('priceBook')}</h2>
+          <p className="mb-2 text-xs text-slate-400">{t('tapForTrend')}</p>
           <ul className="grid gap-2">
-            {bookEntries.map((p) => (
-              <li key={p.name} className="card flex items-center justify-between py-2">
-                <div>
-                  <span className="font-medium">{p.name}</span>
-                  <p className="text-xs text-slate-500">{p.lastPrice.storeName} · {p.lastPrice.date}</p>
-                </div>
-                <span className="font-semibold text-brand-700 dark:text-brand-400">
-                  {formatINR(p.lastPrice.unitPrice)}/{p.lastPrice.unit}
-                </span>
+            {bookEntries.map(([key, p]) => (
+              <li key={key} className="card py-2">
+                <button className="flex w-full items-center justify-between text-left" onClick={() => toggleHistory(key)}>
+                  <div>
+                    <span className="font-medium">{p.name}</span>
+                    <p className="text-xs text-slate-500">{p.lastPrice.storeName} · {p.lastPrice.date}</p>
+                  </div>
+                  <span className="font-semibold text-brand-700 dark:text-brand-400">
+                    {formatINR(p.lastPrice.unitPrice)}/{p.lastPrice.unit}
+                  </span>
+                </button>
+                {expandedKey === key && historyCache[key] && (
+                  <PriceChart entries={historyCache[key]} itemName={p.name} />
+                )}
+                {expandedKey === key && !historyCache[key] && (
+                  <div className="mt-2 flex justify-center">
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

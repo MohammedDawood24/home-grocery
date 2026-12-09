@@ -66,3 +66,18 @@ export const CATEGORIES = [
   'Other',
 ] as const
 export type Category = (typeof CATEGORIES)[number]
+
+export interface FavoriteItem {
+  id: string
+  name: string
+  quantity: number
+  unit: Unit
+  category: Category
+  note: string
+}
+
+export interface ShoppingSession {
+  uid: string
+  name: string
+  startedAt?: Timestamp | null
+}

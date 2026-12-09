@@ -125,3 +125,35 @@ export const removeMember = onCall<{ homeId?: string; targetUid?: string }>(asyn
   });
   return { success: true };
 });
+
+export const transferOwnership = onCall<{ homeId?: string; newOwnerUid?: string }>(async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+
+  const { homeId, newOwnerUid } = request.data ?? {};
+  if (!homeId || !newOwnerUid) {
+    throw new HttpsError('invalid-argument', 'homeId and newOwnerUid are required.');
+  }
+  if (newOwnerUid === uid) {
+    throw new HttpsError('invalid-argument', 'You are already the owner.');
+  }
+
+  const homeRef = db.doc(`homes/${homeId}`);
+  const home = await homeRef.get();
+  if (!home.exists) throw new HttpsError('not-found', 'Home not found.');
+
+  const data = home.data()!;
+  if (data.ownerUid !== uid) {
+    throw new HttpsError('permission-denied', 'Only the owner can transfer ownership.');
+  }
+  if (!(data.memberUids as string[]).includes(newOwnerUid)) {
+    throw new HttpsError('not-found', 'That person is not a member of this Home.');
+  }
+
+  await homeRef.update({
+    ownerUid: newOwnerUid,
+    [`members.${newOwnerUid}.role`]: 'owner',
+    [`members.${uid}.role`]: 'admin',
+  });
+  return { success: true };
+});

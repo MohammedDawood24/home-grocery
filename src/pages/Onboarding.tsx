@@ -2,13 +2,14 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUser } from '../context/AuthContext'
 import { useHome } from '../context/HomeContext'
+import { useI18n } from '../context/I18nContext'
 import { createHome, joinHomeWithCode } from '../services/homes'
 
-/** Create a Home or join one with an invite code. */
 export function Onboarding() {
   const user = useUser()
   const { homes, switchHome } = useHome()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const [mode, setMode] = useState<'create' | 'join' | null>(null)
   const [name, setName] = useState('')
   const [city, setCity] = useState('')
@@ -48,11 +49,11 @@ export function Onboarding() {
     <div className="pt-safe pb-safe mx-auto max-w-sm px-6 py-10">
       {homes.length > 0 && (
         <button className="mb-4 text-sm text-brand-700" onClick={() => navigate(-1)}>
-          ← Back
+          {t('back')}
         </button>
       )}
-      <h1 className="text-2xl font-bold">{firstName ? `Hi ${firstName}!` : 'Welcome!'}</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-300">Create a Home for your household, or join one you were invited to.</p>
+      <h1 className="text-2xl font-bold">{firstName ? t('hiName', { name: firstName }) : t('welcome')}</h1>
+      <p className="mt-1 text-slate-600 dark:text-slate-300">{t('onboardingSubtitle')}</p>
 
       <div className="mt-6 grid gap-3">
         <button
@@ -60,16 +61,16 @@ export function Onboarding() {
           onClick={() => setMode('create')}
         >
           <div className="text-2xl">🏠</div>
-          <div className="mt-1 font-semibold">Create a Home</div>
-          <div className="text-sm text-slate-500">You become the owner and can invite family.</div>
+          <div className="mt-1 font-semibold">{t('createAHome')}</div>
+          <div className="text-sm text-slate-500">{t('createHomeDesc')}</div>
         </button>
         <button
           className={`card text-left ${activeMode === 'join' ? 'border-brand-600 ring-2 ring-brand-100' : ''}`}
           onClick={() => setMode('join')}
         >
           <div className="text-2xl">🔑</div>
-          <div className="mt-1 font-semibold">Join with a code</div>
-          <div className="text-sm text-slate-500">Enter the 6-character code someone shared with you.</div>
+          <div className="mt-1 font-semibold">{t('joinWithCode')}</div>
+          <div className="text-sm text-slate-500">{t('joinCodeDesc')}</div>
         </button>
       </div>
 
@@ -77,7 +78,7 @@ export function Onboarding() {
         <form className="mt-6 grid gap-4" onSubmit={onCreate}>
           <div>
             <label className="label" htmlFor="home-name">
-              Home name
+              {t('homeName')}
             </label>
             <input
               id="home-name"
@@ -92,13 +93,13 @@ export function Onboarding() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="home-city">
-                City
+                {t('city')}
               </label>
               <input id="home-city" className="input" maxLength={60} value={city} onChange={(e) => setCity(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="home-pin">
-                Pincode
+                {t('pincode')}
               </label>
               <input
                 id="home-pin"
@@ -112,7 +113,7 @@ export function Onboarding() {
             </div>
           </div>
           <button className="btn-primary" disabled={busy || !name.trim()}>
-            {busy ? 'Creating…' : 'Create Home'}
+            {busy ? t('creating') : t('createHome')}
           </button>
         </form>
       )}
@@ -121,7 +122,7 @@ export function Onboarding() {
         <form className="mt-6 grid gap-4" onSubmit={onJoin}>
           <div>
             <label className="label" htmlFor="join-code">
-              Invite code
+              {t('inviteCode')}
             </label>
             <input
               id="join-code"
@@ -134,7 +135,7 @@ export function Onboarding() {
             />
           </div>
           <button className="btn-primary" disabled={busy || code.length !== 6}>
-            {busy ? 'Joining…' : 'Join Home'}
+            {busy ? t('joining') : t('joinHome')}
           </button>
         </form>
       )}

@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { InstallBanner } from '../components/InstallBanner'
 import { Sheet } from '../components/Sheet'
 import { useActiveHome } from '../context/HomeContext'
+import { useI18n } from '../context/I18nContext'
 import type { GroceryList, Item } from '../lib/types'
 import { createList, watchItems, watchLists } from '../services/lists'
 
 export function ListsPage() {
   const { home, canEdit, me } = useActiveHome()
+  const { t } = useI18n()
   const [lists, setLists] = useState<GroceryList[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -27,23 +29,23 @@ export function ListsPage() {
     <div>
       <InstallBanner />
       <div className="mb-3 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Lists</h1>
+        <h1 className="text-2xl font-bold">{t('lists')}</h1>
         {canEdit && (
           <button className="btn-secondary min-h-10 text-sm" onClick={() => setCreating(true)}>
-            + New list
+            {t('newList')}
           </button>
         )}
       </div>
 
       {error && <p className="text-sm text-red-600">{error}</p>}
-      {lists === null && !error && <p className="text-slate-500">Loading…</p>}
-      {lists?.length === 0 && <p className="text-slate-500">No lists yet. Create one for your weekly shop.</p>}
+      {lists === null && !error && <p className="text-slate-500">{t('loading')}</p>}
+      {lists?.length === 0 && <p className="text-slate-500">{t('noListsYet')}</p>}
 
       <div className="grid gap-3">
         {lists?.map((l) => <ListCard key={l.id} homeId={home.id} list={l} />)}
       </div>
 
-      <Sheet open={creating} title="New list" onClose={() => setCreating(false)}>
+      <Sheet open={creating} title={t('newListTitle')} onClose={() => setCreating(false)}>
         <form className="grid gap-3" onSubmit={onCreate}>
           <input
             className="input"
@@ -61,7 +63,7 @@ export function ListsPage() {
             ))}
           </div>
           <button className="btn-primary" disabled={!name.trim()}>
-            Create list
+            {t('createList')}
           </button>
         </form>
       </Sheet>
@@ -70,6 +72,7 @@ export function ListsPage() {
 }
 
 function ListCard({ homeId, list }: { homeId: string; list: GroceryList }) {
+  const { t } = useI18n()
   const [items, setItems] = useState<Item[] | null>(null)
   useEffect(() => watchItems(homeId, list.id, setItems, () => setItems([])), [homeId, list.id])
 
@@ -82,7 +85,7 @@ function ListCard({ homeId, list }: { homeId: string; list: GroceryList }) {
       <div className="flex items-baseline justify-between">
         <span className="text-lg font-semibold">{list.name}</span>
         <span className="text-sm text-slate-500">
-          {items === null ? '…' : total === 0 ? 'Empty' : `${done} of ${total} bought`}
+          {items === null ? '…' : total === 0 ? t('empty') : t('xOfYBought', { done, total })}
         </span>
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

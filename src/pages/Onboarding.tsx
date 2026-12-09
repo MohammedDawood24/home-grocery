@@ -47,7 +47,7 @@ export function Onboarding() {
 
   const onJoin = (e: FormEvent) => {
     e.preventDefault()
-    run(async () => (await joinHomeWithCode(code)).homeId)
+    run(async () => (await joinHomeWithCode(code, user)).homeId)
   }
 
   return (

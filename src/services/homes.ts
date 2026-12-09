@@ -1,21 +1,22 @@
 import type { User } from 'firebase/auth'
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   deleteField,
   doc,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
   where,
-  arrayRemove,
 } from 'firebase/firestore'
-import { httpsCallable } from 'firebase/functions'
-import { db, functions } from '../lib/firebase'
+import { db } from '../lib/firebase'
 import { generateInviteCode } from '../lib/invite'
 import type { Home } from '../lib/types'
 
@@ -93,31 +94,62 @@ export async function createInvite(homeId: string, uid: string) {
   return { code, expiresAt: expiresAt.toDate() }
 }
 
-export async function joinHomeWithCode(code: string) {
-  const call = httpsCallable<{ code: string }, { homeId: string; alreadyMember: boolean }>(functions, 'joinHome')
-  const res = await call({ code: code.trim().toUpperCase() })
-  return res.data
+export async function joinHomeWithCode(code: string, user: User) {
+  const trimmed = code.trim().toUpperCase()
+  if (!/^[A-Z0-9]{6}$/.test(trimmed)) throw new Error('Invite codes are 6 letters or digits.')
+
+  return runTransaction(db, async (tx) => {
+    const inviteRef = doc(db, 'invites', trimmed)
+    const invite = await tx.get(inviteRef)
+    if (!invite.exists()) throw new Error('That code does not exist.')
+
+    const data = invite.data()!
+    if (data.usedBy) throw new Error('That code has already been used.')
+    const expiresAt = data.expiresAt as Timestamp
+    if (expiresAt.toMillis() < Date.now()) throw new Error('That code has expired.')
+
+    const homeRef = doc(db, 'homes', data.homeId)
+    const home = await tx.get(homeRef)
+    if (!home.exists()) throw new Error('That Home no longer exists.')
+
+    const memberUids = (home.get('memberUids') as string[]) ?? []
+    if (memberUids.includes(user.uid)) {
+      return { homeId: home.id, alreadyMember: true }
+    }
+
+    tx.update(homeRef, {
+      memberUids: arrayUnion(user.uid),
+      [`members.${user.uid}`]: {
+        role: 'member',
+        displayName: displayNameOf(user),
+        photoURL: user.photoURL ?? null,
+        joinedAt: serverTimestamp(),
+      },
+    })
+    tx.update(inviteRef, { usedBy: user.uid, usedAt: serverTimestamp() })
+    return { homeId: home.id, alreadyMember: false }
+  })
 }
 
 export async function setMemberRole(homeId: string, targetUid: string, role: string) {
-  const call = httpsCallable<{ homeId: string; targetUid: string; role: string }, { success: boolean }>(
-    functions,
-    'setMemberRole',
-  )
-  await call({ homeId, targetUid, role })
+  await updateDoc(doc(db, 'homes', homeId), {
+    [`members.${targetUid}.role`]: role,
+  })
 }
 
 export async function removeMember(homeId: string, targetUid: string) {
-  const call = httpsCallable<{ homeId: string; targetUid: string }, { success: boolean }>(functions, 'removeMember')
-  await call({ homeId, targetUid })
+  await updateDoc(doc(db, 'homes', homeId), {
+    memberUids: arrayRemove(targetUid),
+    [`members.${targetUid}`]: deleteField(),
+  })
 }
 
-export async function transferOwnership(homeId: string, newOwnerUid: string) {
-  const call = httpsCallable<{ homeId: string; newOwnerUid: string }, { success: boolean }>(
-    functions,
-    'transferOwnership',
-  )
-  await call({ homeId, newOwnerUid })
+export async function transferOwnership(homeId: string, callerUid: string, newOwnerUid: string) {
+  await updateDoc(doc(db, 'homes', homeId), {
+    ownerUid: newOwnerUid,
+    [`members.${newOwnerUid}.role`]: 'owner',
+    [`members.${callerUid}.role`]: 'admin',
+  })
 }
 
 export async function deleteHome(homeId: string) {

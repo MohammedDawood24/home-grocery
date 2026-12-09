@@ -4,8 +4,8 @@ A shared grocery list for your home, installable on Android and iPhone as a PWA.
 Everyone in a Home sees the same lists in real time, ticks items off as they shop,
 and can check Amazon and Flipkart prices before buying.
 
-Built with React + Vite + TypeScript, Tailwind CSS, and Firebase (Auth, Firestore,
-Cloud Functions, Hosting).
+Built with React + Vite + TypeScript and Tailwind CSS. Firebase provides Auth, Firestore
+and Cloud Functions; the web app is hosted on Vercel.
 
 ## What works today
 
@@ -41,7 +41,8 @@ src/
   pages/        Sign in, onboarding, lists, list detail, prices, Home settings
 functions/      Cloud Functions (joinHome), region asia-south1
 firestore.rules Security rules: data is readable only by members of its Home
-firebase.json   Hosting, Firestore, Functions and emulator config
+firebase.json   Firestore, Functions and emulator config
+vercel.json     Vercel hosting: SPA routing and service worker caching headers
 ```
 
 ### Data model
@@ -104,13 +105,27 @@ network address. (Install as an app needs HTTPS, so use the deployed site for th
 
 ### 4. Deploy
 
+**Web app on Vercel.**
+
+1. In [Vercel](https://vercel.com/new), import the `home-grocery` GitHub repo. Vercel detects
+   Vite and uses `vercel.json` (build `npm run build`, output `dist`).
+2. Under **Settings > Environment Variables**, add every `VITE_FIREBASE_*` value from
+   `.env.local` (leave out `VITE_USE_EMULATORS`, or set it to `false`).
+3. Deploy. Every push to `main` deploys to production, and every PR gets a preview URL.
+4. In Firebase, **Authentication > Settings > Authorized domains**: add your Vercel domain
+   (for example `home-grocery.vercel.app`). Preview URLs change per PR, so add one there
+   only if you want to sign in on a preview.
+
+Firebase web config values are not secrets (security rules protect the data), but keeping
+them in environment variables keeps them out of the repo.
+
+**Backend on Firebase** (rules and functions; the Vercel app talks to these):
+
 ```bash
-npm run build
-npx firebase-tools deploy   # hosting, firestore rules, functions
+npx firebase-tools deploy --only firestore,functions
 ```
 
-Then open `https://<project-id>.web.app` on your phone and add it to the home screen.
-In **Authentication > Settings > Authorized domains**, make sure your hosting domain is listed.
+Then open your Vercel URL on your phone and add it to the home screen.
 
 ## Scripts
 

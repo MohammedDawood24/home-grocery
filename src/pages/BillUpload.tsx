@@ -44,6 +44,7 @@ export function BillUpload() {
   const { t } = useI18n()
   const cameraRef = useRef<HTMLInputElement>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
+  const pdfRef = useRef<HTMLInputElement>(null)
   const [stage, setStage] = useState<Stage>('pick')
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -63,19 +64,21 @@ export function BillUpload() {
   const handleFile = useCallback(
     async (file: File) => {
       setError(null)
-      if (!file.type.startsWith('image/')) {
-        setError(t('selectImageFile'))
+      const isImage = file.type.startsWith('image/')
+      const isPdf = file.type === 'application/pdf'
+      if (!isImage && !isPdf) {
+        setError(t('selectImageOrPdf'))
         return
       }
       if (file.size > 10 * 1024 * 1024) {
-        setError(t('imageUnder10MB'))
+        setError(t('fileUnder10MB'))
         return
       }
 
       const reader = new FileReader()
       reader.onload = async () => {
         const dataUrl = reader.result as string
-        setPreview(dataUrl)
+        setPreview(isImage ? dataUrl : null)
         setStage('scanning')
 
         try {
@@ -185,6 +188,16 @@ export function BillUpload() {
               if (f) handleFile(f)
             }}
           />
+          <input
+            ref={pdfRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) handleFile(f)
+            }}
+          />
           <div className="flex gap-3">
             <button className="btn-primary flex-1" onClick={() => cameraRef.current?.click()}>
               {t('takePhoto')}
@@ -193,6 +206,9 @@ export function BillUpload() {
               {t('chooseFromGallery')}
             </button>
           </div>
+          <button className="btn-secondary w-full" onClick={() => pdfRef.current?.click()}>
+            {t('uploadPdf')}
+          </button>
           {preview && (
             <img src={preview} alt="Bill preview" className="mx-auto max-h-48 rounded-lg object-contain" />
           )}

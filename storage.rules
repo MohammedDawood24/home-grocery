@@ -1,0 +1,10 @@
+rules_version = '2';
+
+// Invoice uploads land in a later phase. Until then, deny everything.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

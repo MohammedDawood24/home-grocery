@@ -1,0 +1,320 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { CompareSheet } from '../components/CompareSheet'
+import { ItemSheet } from '../components/ItemSheet'
+import { Sheet } from '../components/Sheet'
+import { useActiveHome } from '../context/HomeContext'
+import { guessCategory, parseQuickAdd } from '../lib/parse'
+import { compareQuery } from '../lib/prices'
+import { CATEGORIES, type GroceryList, type Item } from '../lib/types'
+import {
+  addItem,
+  clearChecked,
+  deleteItem,
+  deleteList,
+  renameList,
+  setItemChecked,
+  updateItem,
+  watchItems,
+  watchList,
+  type ItemInput,
+} from '../services/lists'
+
+function formatQty(item: Pick<Item, 'quantity' | 'unit'>) {
+  if (item.unit === 'pc') return item.quantity === 1 ? '' : `×${item.quantity}`
+  return `${item.quantity} ${item.unit}`
+}
+
+export function ListDetail() {
+  const { listId = '' } = useParams()
+  const { home, canEdit, me } = useActiveHome()
+  const navigate = useNavigate()
+
+  const [list, setList] = useState<GroceryList | null | undefined>(undefined)
+  const [items, setItems] = useState<Item[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [quick, setQuick] = useState('')
+  const [editing, setEditing] = useState<Item | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [comparing, setComparing] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [shopping, setShopping] = useState(false)
+
+  useEffect(() => watchList(home.id, listId, setList), [home.id, listId])
+  useEffect(() => watchItems(home.id, listId, setItems, (e) => setError(e.message)), [home.id, listId])
+
+  const { groups, checked } = useMemo(() => {
+    const open = items.filter((i) => !i.checked)
+    const groups = CATEGORIES.map((c) => ({
+      category: c,
+      items: open.filter((i) => i.category === c).sort((a, b) => a.name.localeCompare(b.name)),
+    })).filter((g) => g.items.length > 0)
+    const checked = items
+      .filter((i) => i.checked)
+      .sort((a, b) => (b.checkedAt?.toMillis() ?? Infinity) - (a.checkedAt?.toMillis() ?? Infinity))
+    return { groups, checked }
+  }, [items])
+
+  if (list === null) {
+    return (
+      <div>
+        <p className="text-slate-500">This list no longer exists.</p>
+        <Link to="/" className="text-brand-700">
+          Back to lists
+        </Link>
+      </div>
+    )
+  }
+
+  const report = (p: Promise<unknown>) => p.catch((e: Error) => setError(e.message))
+
+  const onQuickAdd = (e: FormEvent) => {
+    e.preventDefault()
+    const parsed = parseQuickAdd(quick)
+    if (!parsed) return
+    setQuick('')
+    report(addItem(home.id, listId, me, { ...parsed, category: guessCategory(parsed.name), note: '' }))
+  }
+
+  const onSave = (input: ItemInput) => {
+    if (editing) report(updateItem(home.id, listId, editing.id, input))
+    else report(addItem(home.id, listId, me, input))
+    setEditing(null)
+    setAdding(false)
+  }
+
+  const toggle = (item: Item) => {
+    if (!canEdit) return
+    navigator.vibrate?.(15)
+    report(setItemChecked(home.id, listId, item.id, !item.checked, me))
+  }
+
+  const allDone = items.length > 0 && checked.length === items.length
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center gap-2">
+        <button className="-ml-2 h-10 w-10 rounded-full text-xl" aria-label="Back to lists" onClick={() => navigate('/')}>
+          ←
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">{list?.name ?? '…'}</h1>
+        <button
+          className={`rounded-full px-3 py-1.5 text-sm font-medium ${shopping ? 'bg-brand-700 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}
+          onClick={() => setShopping((s) => !s)}
+          aria-pressed={shopping}
+        >
+          🛒 {shopping ? 'Shopping' : 'Shop'}
+        </button>
+        {canEdit && (
+          <button className="h-10 w-10 rounded-full text-xl" aria-label="List options" onClick={() => setMenuOpen(true)}>
+            ⋯
+          </button>
+        )}
+      </div>
+
+      {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+
+      {items.length === 0 && <p className="text-slate-500">Nothing here yet. Type below, for example “2 kg onion” or “milk 1 l”.</p>}
+      {allDone && <p className="card mb-4 text-center text-lg">🎉 All done! Everything is in the cart.</p>}
+
+      <div className="grid gap-5">
+        {groups.map((g) => (
+          <section key={g.category}>
+            <h2 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.category}</h2>
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {g.items.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  large={shopping}
+                  onToggle={() => toggle(item)}
+                  onEdit={canEdit ? () => setEditing(item) : undefined}
+                  onCompare={() => setComparing(compareQuery(item))}
+                />
+              ))}
+            </ul>
+          </section>
+        ))}
+
+        {!shopping && checked.length > 0 && (
+          <section>
+            <div className="mb-1 flex items-center justify-between">
+              <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">In the cart ({checked.length})</h2>
+              {canEdit && (
+                <button className="text-sm text-brand-700" onClick={() => report(clearChecked(home.id, listId, items))}>
+                  Clear
+                </button>
+              )}
+            </div>
+            <ul className="divide-y divide-slate-100 opacity-70 dark:divide-slate-800">
+              {checked.map((item) => (
+                <ItemRow key={item.id} item={item} onToggle={() => toggle(item)} onEdit={canEdit ? () => setEditing(item) : undefined} />
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      {canEdit && (
+        <form onSubmit={onQuickAdd} className="fixed inset-x-0 bottom-16 z-20 mb-[env(safe-area-inset-bottom)] px-4 pb-3">
+          <div className="mx-auto flex max-w-lg gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+            <input
+              className="min-h-12 min-w-0 flex-1 bg-transparent px-2 text-base outline-none"
+              placeholder="Add item, e.g. 2 kg onion"
+              aria-label="Quick add item"
+              enterKeyHint="done"
+              value={quick}
+              onChange={(e) => setQuick(e.target.value)}
+            />
+            <button type="button" className="btn-secondary w-12 px-0" aria-label="Add with details" onClick={() => setAdding(true)}>
+              ⋯
+            </button>
+            <button className="btn-primary w-12 px-0 text-2xl" aria-label="Add" disabled={!quick.trim()}>
+              +
+            </button>
+          </div>
+        </form>
+      )}
+
+      <ItemSheet
+        open={adding || editing !== null}
+        item={editing}
+        onClose={() => {
+          setAdding(false)
+          setEditing(null)
+        }}
+        onSave={onSave}
+        onDelete={
+          editing
+            ? () => {
+                report(deleteItem(home.id, listId, editing.id))
+                setEditing(null)
+              }
+            : undefined
+        }
+      />
+
+      <CompareSheet open={comparing !== null} query={comparing ?? ''} onClose={() => setComparing(null)} />
+
+      {list && (
+        <ListMenu
+          open={menuOpen}
+          list={list}
+          onClose={() => setMenuOpen(false)}
+          onRename={(name) => report(renameList(home.id, listId, name))}
+          onDelete={async () => {
+            if (!confirm(`Delete “${list.name}” and all its items?`)) return
+            setMenuOpen(false)
+            navigate('/')
+            await report(deleteList(home.id, listId))
+          }}
+          onShare={() => shareList(list, items)}
+        />
+      )}
+    </div>
+  )
+}
+
+function ItemRow({
+  item,
+  large,
+  onToggle,
+  onEdit,
+  onCompare,
+}: {
+  item: Item
+  large?: boolean
+  onToggle: () => void
+  onEdit?: () => void
+  onCompare?: () => void
+}) {
+  const qty = formatQty(item)
+  return (
+    <li className="flex items-center gap-2 py-1">
+      <button
+        className="flex h-12 w-12 shrink-0 items-center justify-center"
+        aria-label={item.checked ? `Untick ${item.name}` : `Tick ${item.name}`}
+        aria-pressed={item.checked}
+        onClick={onToggle}
+      >
+        <span
+          className={`flex h-7 w-7 items-center justify-center rounded-full border-2 text-sm font-bold ${
+            item.checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'
+          }`}
+        >
+          {item.checked ? (item.checkedBy?.name?.[0]?.toUpperCase() ?? '✓') : ''}
+        </span>
+      </button>
+      <button className="min-w-0 flex-1 py-2 text-left" onClick={onEdit} disabled={!onEdit}>
+        <span className={`block truncate ${large ? 'text-xl' : 'text-base'} ${item.checked ? 'line-through' : ''}`}>
+          {item.name} {qty && <span className="text-slate-500">{qty}</span>}
+        </span>
+        <span className="block truncate text-xs text-slate-500">
+          {[item.note, item.checked && item.checkedBy ? `bought by ${item.checkedBy.name}` : `added by ${item.addedBy?.name}`]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </button>
+      {onCompare && (
+        <button className="h-10 shrink-0 rounded-full bg-slate-100 px-3 text-sm font-medium dark:bg-slate-800" aria-label={`Compare prices for ${item.name}`} onClick={onCompare}>
+          ₹
+        </button>
+      )}
+    </li>
+  )
+}
+
+function ListMenu({
+  open,
+  list,
+  onClose,
+  onRename,
+  onDelete,
+  onShare,
+}: {
+  open: boolean
+  list: GroceryList
+  onClose: () => void
+  onRename: (name: string) => void
+  onDelete: () => void
+  onShare: () => void
+}) {
+  const [name, setName] = useState(list.name)
+  return (
+    <Sheet open={open} title="List options" onClose={onClose}>
+      <form
+        className="grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim()) onRename(name)
+          onClose()
+        }}
+      >
+        <label className="label" htmlFor="list-name">
+          Name
+        </label>
+        <input id="list-name" className="input" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn-primary">Save name</button>
+        <button type="button" className="btn-secondary" onClick={onShare}>
+          Share as text (WhatsApp)
+        </button>
+        <button type="button" className="btn-danger" onClick={onDelete}>
+          Delete list
+        </button>
+      </form>
+    </Sheet>
+  )
+}
+
+/** Share the open items as plain text for family who are not on the app. */
+async function shareList(list: GroceryList, items: Item[]) {
+  const lines = items
+    .filter((i) => !i.checked)
+    .map((i) => `• ${i.name}${formatQty(i) ? ` (${formatQty(i)})` : ''}${i.note ? ` – ${i.note}` : ''}`)
+  const text = `${list.name} list:\n${lines.join('\n')}`
+  if (navigator.share) {
+    await navigator.share({ text }).catch(() => undefined)
+  } else {
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+  }
+}

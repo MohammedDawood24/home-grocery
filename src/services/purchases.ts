@@ -2,6 +2,7 @@ import {
   addDoc,
   collection,
   doc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
@@ -47,9 +48,23 @@ export async function savePurchase(
       } satisfies PriceEntry,
       updatedAt: serverTimestamp(),
     }, { merge: true })
+
+    await addDoc(collection(db, 'homes', homeId, 'priceBook', priceKey, 'history'), {
+      storeName: data.storeName,
+      unitPrice: item.unitPrice,
+      unit: item.unit,
+      date: data.date,
+      purchaseId: ref.id,
+    } satisfies PriceEntry)
   }
 
   return ref.id
+}
+
+export async function getPriceHistory(homeId: string, itemKey: string): Promise<PriceEntry[]> {
+  const q = query(collection(db, 'homes', homeId, 'priceBook', itemKey, 'history'), orderBy('date', 'asc'))
+  const snap = await getDocs(q)
+  return snap.docs.map((d) => d.data() as PriceEntry)
 }
 
 export function watchPriceBook(homeId: string, onChange: (entries: Record<string, { name: string; lastPrice: PriceEntry }>) => void, onError: (e: Error) => void) {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useI18n } from '../context/I18nContext'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -18,11 +19,8 @@ function isIOS() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent)
 }
 
-/**
- * Android: shows an Install button using the browser's install prompt.
- * iPhone: install is manual, so show the Share > Add to Home Screen steps once.
- */
 export function InstallBanner() {
+  const { t } = useI18n()
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null)
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISS_KEY) === '1')
 
@@ -45,12 +43,12 @@ export function InstallBanner() {
 
   return (
     <div className="card mb-4 border-brand-100 bg-brand-50 dark:border-brand-800 dark:bg-brand-800/20">
-      <p className="font-medium">Add GharList to your home screen</p>
+      <p className="font-medium">{t('addToHomeScreen')}</p>
       {deferred ? (
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">It opens like an app and works offline in the shop.</p>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{t('installAndroidDesc')}</p>
       ) : (
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          In Safari, tap <strong>Share</strong> (the square with an arrow), then <strong>Add to Home Screen</strong>.
+          {t('installIOSDesc')}
         </p>
       )}
       <div className="mt-3 flex gap-2">
@@ -64,11 +62,11 @@ export function InstallBanner() {
               dismiss()
             }}
           >
-            Install
+            {t('install')}
           </button>
         )}
         <button className="btn-secondary flex-1" onClick={dismiss}>
-          Not now
+          {t('notNow')}
         </button>
       </div>
     </div>

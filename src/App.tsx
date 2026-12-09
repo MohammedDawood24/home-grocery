@@ -2,33 +2,37 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { HomeProvider, useHome } from './context/HomeContext'
+import { I18nProvider, useI18n } from './context/I18nContext'
 import { useOnline } from './components/useOnline'
 import { HomeSettings } from './pages/HomeSettings'
 import { ListDetail } from './pages/ListDetail'
 import { ListsPage } from './pages/ListsPage'
 import { Onboarding } from './pages/Onboarding'
 import { PricesPage } from './pages/PricesPage'
+import { PurchaseHistory } from './pages/PurchaseHistory'
 import { BillUpload } from './pages/BillUpload'
 import { SignIn } from './pages/SignIn'
 
-function Splash({ text = 'Loading…' }: { text?: string }) {
-  return <div className="flex min-h-full items-center justify-center text-slate-500">{text}</div>
+function Splash() {
+  const { t } = useI18n()
+  return <div className="flex min-h-full items-center justify-center text-slate-500">{t('loading')}</div>
 }
 
 function ErrorScreen({ message }: { message: string }) {
   const { signOutUser } = useAuth()
+  const { t } = useI18n()
   const online = useOnline()
   return (
     <div className="flex min-h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <p className="text-lg font-semibold text-red-600 dark:text-red-400">Something went wrong</p>
+      <p className="text-lg font-semibold text-red-600 dark:text-red-400">{t('somethingWentWrong')}</p>
       <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>
-      {!online && <p className="text-sm text-amber-600">You appear to be offline.</p>}
+      {!online && <p className="text-sm text-amber-600">{t('youAppearOffline')}</p>}
       <div className="flex gap-3">
         <button className="btn-primary" onClick={() => location.reload()}>
-          Retry
+          {t('retry')}
         </button>
         <button className="btn-secondary" onClick={() => signOutUser()}>
-          Sign out
+          {t('signOut')}
         </button>
       </div>
     </div>
@@ -49,6 +53,7 @@ function SignedInApp() {
           <Route index element={<ListsPage />} />
           <Route path="/lists/:listId" element={<ListDetail />} />
           <Route path="/bills" element={<BillUpload />} />
+          <Route path="/history" element={<PurchaseHistory />} />
           <Route path="/prices" element={<PricesPage />} />
           <Route path="/home" element={<HomeSettings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -75,9 +80,11 @@ function Gate() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Gate />
-      </AuthProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <Gate />
+        </AuthProvider>
+      </I18nProvider>
     </BrowserRouter>
   )
 }

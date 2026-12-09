@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useActiveHome } from '../context/HomeContext'
+import { useI18n } from '../context/I18nContext'
 import { parseBillImage, type ParsedBill } from '../lib/gemini'
 import { formatINR } from '../lib/prices'
 import type { PurchaseItem } from '../lib/types-bill'
+import { createNotification } from '../services/notifications'
 import { savePurchase } from '../services/purchases'
 
 type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
@@ -11,6 +13,7 @@ type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
 export function BillUpload() {
   const { home, me, canEdit } = useActiveHome()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const fileRef = useRef<HTMLInputElement>(null)
   const [stage, setStage] = useState<Stage>('pick')
   const [error, setError] = useState<string | null>(null)
@@ -21,11 +24,11 @@ export function BillUpload() {
     async (file: File) => {
       setError(null)
       if (!file.type.startsWith('image/')) {
-        setError('Please select an image file.')
+        setError(t('selectImageFile'))
         return
       }
       if (file.size > 10 * 1024 * 1024) {
-        setError('Image must be under 10 MB.')
+        setError(t('imageUnder10MB'))
         return
       }
 
@@ -39,7 +42,7 @@ export function BillUpload() {
           const base64 = dataUrl.split(',')[1]
           const parsed = await parseBillImage(base64, file.type)
           if (!parsed.items.length) {
-            setError('Could not read any items from this image. Try a clearer photo.')
+            setError(t('couldNotReadItems'))
             setStage('pick')
             return
           }
@@ -52,7 +55,7 @@ export function BillUpload() {
       }
       reader.readAsDataURL(file)
     },
-    [],
+    [t],
   )
 
   const removeItem = (idx: number) => {
@@ -80,6 +83,7 @@ export function BillUpload() {
     setError(null)
     try {
       await savePurchase(home.id, bill, me)
+      createNotification(home.id, 'bill_uploaded', me.uid, me.name, `${me.name} uploaded a bill from ${bill.storeName}`)
       setStage('done')
     } catch (e) {
       setError((e as Error).message)
@@ -88,12 +92,12 @@ export function BillUpload() {
   }
 
   if (!canEdit) {
-    return <p className="p-6 text-slate-500">You don't have permission to upload bills.</p>
+    return <p className="p-6 text-slate-500">{t('noPermissionBills')}</p>
   }
 
   return (
     <div className="grid gap-4">
-      <h1 className="text-2xl font-bold">Upload Bill</h1>
+      <h1 className="text-2xl font-bold">{t('uploadBill')}</h1>
 
       {error && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{error}</p>
@@ -102,7 +106,7 @@ export function BillUpload() {
       {stage === 'pick' && (
         <div className="card grid gap-4 text-center">
           <p className="text-slate-600 dark:text-slate-300">
-            Take a photo of your grocery bill or choose one from your gallery.
+            {t('billPhotoPrompt')}
           </p>
           <input
             ref={fileRef}
@@ -116,7 +120,7 @@ export function BillUpload() {
             }}
           />
           <button className="btn-primary" onClick={() => fileRef.current?.click()}>
-            Take photo or choose image
+            {t('takePhotoOrChoose')}
           </button>
           {preview && (
             <img src={preview} alt="Bill preview" className="mx-auto max-h-48 rounded-lg object-contain" />
@@ -127,7 +131,7 @@ export function BillUpload() {
       {stage === 'scanning' && (
         <div className="card flex flex-col items-center gap-3 py-8">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
-          <p className="text-slate-600 dark:text-slate-300">Reading your bill with AI...</p>
+          <p className="text-slate-600 dark:text-slate-300">{t('readingBillAI')}</p>
           {preview && (
             <img src={preview} alt="Bill preview" className="mx-auto max-h-32 rounded-lg object-contain opacity-50" />
           )}
@@ -139,7 +143,7 @@ export function BillUpload() {
           <div className="card grid gap-3">
             <div className="flex items-center justify-between">
               <div>
-                <label className="label">Store</label>
+                <label className="label">{t('store')}</label>
                 <input
                   className="input"
                   value={bill.storeName}
@@ -147,7 +151,7 @@ export function BillUpload() {
                 />
               </div>
               <div>
-                <label className="label">Date</label>
+                <label className="label">{t('date')}</label>
                 <input
                   type="date"
                   className="input"
@@ -159,7 +163,7 @@ export function BillUpload() {
           </div>
 
           <div className="card">
-            <h2 className="mb-3 font-semibold">Items ({bill.items.length})</h2>
+            <h2 className="mb-3 font-semibold">{t('items', { count: bill.items.length })}</h2>
             <ul className="grid gap-3">
               {bill.items.map((item, idx) => (
                 <li key={idx} className="grid grid-cols-[1fr_auto] gap-2 border-b border-slate-100 pb-3 last:border-0 dark:border-slate-800">
@@ -203,17 +207,17 @@ export function BillUpload() {
               ))}
             </ul>
             <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 font-semibold dark:border-slate-700">
-              <span>Total</span>
+              <span>{t('total')}</span>
               <span>{formatINR(bill.total)}</span>
             </div>
           </div>
 
           <div className="flex gap-3">
             <button className="btn-secondary flex-1" onClick={() => { setStage('pick'); setBill(null) }}>
-              Retake
+              {t('retake')}
             </button>
             <button className="btn-primary flex-1" onClick={handleSave}>
-              Save to price book
+              {t('saveToPriceBook')}
             </button>
           </div>
         </>
@@ -222,22 +226,22 @@ export function BillUpload() {
       {stage === 'saving' && (
         <div className="card flex items-center justify-center gap-3 py-8">
           <div className="h-6 w-6 animate-spin rounded-full border-4 border-brand-600 border-t-transparent" />
-          <span>Saving...</span>
+          <span>{t('saving')}</span>
         </div>
       )}
 
       {stage === 'done' && (
         <div className="card grid gap-3 text-center">
-          <p className="text-lg font-semibold text-brand-700 dark:text-brand-400">Bill saved!</p>
+          <p className="text-lg font-semibold text-brand-700 dark:text-brand-400">{t('billSaved')}</p>
           <p className="text-sm text-slate-600 dark:text-slate-300">
-            Items have been added to your price book. You can compare prices on the Prices tab.
+            {t('billSavedDesc')}
           </p>
           <div className="flex gap-3">
             <button className="btn-secondary flex-1" onClick={() => { setStage('pick'); setBill(null); setPreview(null) }}>
-              Upload another
+              {t('uploadAnother')}
             </button>
             <button className="btn-primary flex-1" onClick={() => navigate('/prices')}>
-              View prices
+              {t('viewPrices')}
             </button>
           </div>
         </div>

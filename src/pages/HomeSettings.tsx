@@ -2,22 +2,25 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useActiveHome } from '../context/HomeContext'
+import { useI18n } from '../context/I18nContext'
+import { LOCALES, type Locale } from '../i18n'
 import type { Role } from '../lib/types'
 import { createInvite, deleteHome, leaveHome, removeMember, setMemberRole, transferOwnership, updateDisplayName, updateHomeSettings } from '../services/homes'
-
-const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' }
 
 export function HomeSettings() {
   const { home, isAdmin, me, role } = useActiveHome()
   const isOwner = role === 'owner'
   const { signOutUser } = useAuth()
   const navigate = useNavigate()
+  const { t, locale, setLocale } = useI18n()
   const [name, setName] = useState(home.name)
   const [city, setCity] = useState(home.city)
   const [pincode, setPincode] = useState(home.pincode)
   const [invite, setInvite] = useState<{ code: string; expiresAt: Date } | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+
+  const ROLE_LABEL: Record<Role, string> = { owner: t('owner'), admin: t('admin'), member: t('member'), viewer: t('viewer') }
 
   const members = Object.entries(home.members).sort(([, a], [, b]) => a.displayName.localeCompare(b.displayName))
 
@@ -37,7 +40,7 @@ export function HomeSettings() {
     e.preventDefault()
     run(async () => {
       await updateHomeSettings(home.id, { name, city, pincode })
-      setMessage('Saved.')
+      setMessage(t('saved'))
     })
   }
 
@@ -51,10 +54,10 @@ export function HomeSettings() {
 
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-bold">Home</h1>
+      <h1 className="text-2xl font-bold">{t('home')}</h1>
 
       <section className="card">
-        <h2 className="mb-3 font-semibold">Members ({members.length})</h2>
+        <h2 className="mb-3 font-semibold">{t('members', { count: members.length })}</h2>
         <ul className="grid gap-2">
           {members.map(([uid, m]) => (
             <li key={uid} className="flex items-center gap-3">
@@ -67,7 +70,7 @@ export function HomeSettings() {
               )}
               <span className="flex-1 truncate">
                 {m.displayName}
-                {uid === me.uid && <span className="text-slate-500"> (you)</span>}
+                {uid === me.uid && <span className="text-slate-500"> {t('you')}</span>}
               </span>
               {isOwner && uid !== me.uid ? (
                 <div className="flex items-center gap-2">
@@ -78,26 +81,26 @@ export function HomeSettings() {
                     onChange={(e) =>
                       run(async () => {
                         await setMemberRole(home.id, uid, e.target.value)
-                        setMessage(`${m.displayName} is now ${ROLE_LABEL[e.target.value as Role]}.`)
+                        setMessage(t('roleChanged', { name: m.displayName, role: ROLE_LABEL[e.target.value as Role] }))
                       })
                     }
                   >
-                    <option value="admin">Admin</option>
-                    <option value="member">Member</option>
-                    <option value="viewer">Viewer</option>
+                    <option value="admin">{t('admin')}</option>
+                    <option value="member">{t('member')}</option>
+                    <option value="viewer">{t('viewer')}</option>
                   </select>
                   <button
                     className="text-sm text-red-600 hover:text-red-800 dark:text-red-400"
                     disabled={busy}
                     onClick={() => {
-                      if (!confirm(`Remove ${m.displayName} from "${home.name}"?`)) return
+                      if (!confirm(t('removeConfirm', { name: m.displayName, home: home.name }))) return
                       run(async () => {
                         await removeMember(home.id, uid)
-                        setMessage(`${m.displayName} has been removed.`)
+                        setMessage(t('removedMessage', { name: m.displayName }))
                       })
                     }}
                   >
-                    Remove
+                    {t('remove')}
                   </button>
                 </div>
               ) : (
@@ -111,10 +114,10 @@ export function HomeSettings() {
           <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
             {invite ? (
               <div className="text-center">
-                <p className="text-sm text-slate-500">Invite code, single use, valid 48 hours</p>
+                <p className="text-sm text-slate-500">{t('inviteInfo')}</p>
                 <p className="my-2 font-mono text-3xl font-bold tracking-[0.3em]">{invite.code}</p>
                 <button className="btn-primary w-full" onClick={shareInvite}>
-                  Share invite
+                  {t('shareInvite')}
                 </button>
               </div>
             ) : (
@@ -123,7 +126,7 @@ export function HomeSettings() {
                 disabled={busy}
                 onClick={() => run(async () => setInvite(await createInvite(home.id, me.uid)))}
               >
-                + Invite someone
+                {t('inviteSomeone')}
               </button>
             )}
           </div>
@@ -132,23 +135,23 @@ export function HomeSettings() {
 
       {isAdmin && (
         <form className="card grid gap-3" onSubmit={onSave}>
-          <h2 className="font-semibold">Settings</h2>
+          <h2 className="font-semibold">{t('settings')}</h2>
           <div>
             <label className="label" htmlFor="s-name">
-              Name
+              {t('name')}
             </label>
             <input id="s-name" className="input" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label" htmlFor="s-city">
-                City
+                {t('city')}
               </label>
               <input id="s-city" className="input" maxLength={60} value={city} onChange={(e) => setCity(e.target.value)} />
             </div>
             <div>
               <label className="label" htmlFor="s-pin">
-                Pincode
+                {t('pincode')}
               </label>
               <input
                 id="s-pin"
@@ -161,15 +164,15 @@ export function HomeSettings() {
             </div>
           </div>
           <button className="btn-primary" disabled={busy}>
-            Save
+            {t('save')}
           </button>
         </form>
       )}
 
       <section className="card grid gap-3">
-        <h2 className="font-semibold">Your profile</h2>
+        <h2 className="font-semibold">{t('yourProfile')}</h2>
         <div>
-          <label className="label" htmlFor="s-display">Display name</label>
+          <label className="label" htmlFor="s-display">{t('displayName')}</label>
           <input
             id="s-display"
             className="input"
@@ -180,7 +183,7 @@ export function HomeSettings() {
               if (val && val !== home.members[me.uid]?.displayName) {
                 run(async () => {
                   await updateDisplayName(home.id, me.uid, val)
-                  setMessage('Display name updated.')
+                  setMessage(t('displayNameUpdated'))
                 })
               }
             }}
@@ -188,10 +191,23 @@ export function HomeSettings() {
         </div>
       </section>
 
+      <section className="card grid gap-3">
+        <h2 className="font-semibold">{t('language')}</h2>
+        <select
+          className="input"
+          value={locale}
+          onChange={(e) => setLocale(e.target.value as Locale)}
+        >
+          {(Object.entries(LOCALES) as [Locale, { label: string }][]).map(([code, { label }]) => (
+            <option key={code} value={code}>{label}</option>
+          ))}
+        </select>
+      </section>
+
       {isOwner && members.length > 1 && (
         <section className="card grid gap-3">
-          <h2 className="font-semibold">Transfer ownership</h2>
-          <p className="text-sm text-slate-500">Hand this Home to another member. You will become an admin.</p>
+          <h2 className="font-semibold">{t('transferOwnership')}</h2>
+          <p className="text-sm text-slate-500">{t('transferDesc')}</p>
           <select
             className="input"
             defaultValue=""
@@ -200,18 +216,18 @@ export function HomeSettings() {
               const targetUid = e.target.value
               if (!targetUid) return
               const target = home.members[targetUid]
-              if (!confirm(`Transfer ownership of "${home.name}" to ${target.displayName}? You will become an admin.`)) {
+              if (!confirm(t('transferConfirm', { home: home.name, name: target.displayName }))) {
                 e.target.value = ''
                 return
               }
               run(async () => {
                 await transferOwnership(home.id, targetUid)
-                setMessage(`Ownership transferred to ${target.displayName}.`)
+                setMessage(t('transferredMessage', { name: target.displayName }))
               })
               e.target.value = ''
             }}
           >
-            <option value="">Choose a member...</option>
+            <option value="">{t('chooseMember')}</option>
             {members.filter(([uid]) => uid !== me.uid).map(([uid, m]) => (
               <option key={uid} value={uid}>{m.displayName}</option>
             ))}
@@ -223,21 +239,21 @@ export function HomeSettings() {
 
       <section className="grid gap-3">
         <Link to="/homes/new" className="btn-secondary">
-          Create or join another Home
+          {t('createOrJoinAnother')}
         </Link>
         {role !== 'owner' && (
           <button
             className="btn-danger"
             disabled={busy}
             onClick={() => {
-              if (!confirm(`Leave "${home.name}"?`)) return
+              if (!confirm(t('leaveConfirm', { name: home.name }))) return
               run(async () => {
                 await leaveHome(home.id, me.uid)
                 navigate('/')
               })
             }}
           >
-            Leave this Home
+            {t('leaveHome')}
           </button>
         )}
         {isOwner && (
@@ -245,18 +261,18 @@ export function HomeSettings() {
             className="btn-danger"
             disabled={busy}
             onClick={() => {
-              if (!confirm(`Delete "${home.name}" and all its data? This cannot be undone.`)) return
+              if (!confirm(t('deleteHomeConfirm', { name: home.name }))) return
               run(async () => {
                 await deleteHome(home.id)
                 navigate('/')
               })
             }}
           >
-            Delete this Home
+            {t('deleteHome')}
           </button>
         )}
         <button className="btn-secondary" onClick={() => signOutUser()}>
-          Sign out
+          {t('signOut')}
         </button>
       </section>
     </div>

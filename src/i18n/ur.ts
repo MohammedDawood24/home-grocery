@@ -114,6 +114,8 @@ const ur = {
   noPermissionBills: 'آپ کو بل اپ لوڈ کرنے کی اجازت نہیں۔',
   billPhotoPrompt: 'اپنے گروسری بل کی تصویر لیں یا گیلری سے چنیں۔',
   takePhotoOrChoose: 'تصویر لیں یا چنیں',
+  takePhoto: 'تصویر لیں',
+  chooseFromGallery: 'گیلری سے چنیں',
   selectImageFile: 'براہ کرم ایک تصویر فائل منتخب کریں۔',
   imageUnder10MB: 'تصویر 10 MB سے کم ہونی چاہیے۔',
   couldNotReadItems: 'اس تصویر سے سامان نہیں پڑھا جا سکا۔ واضح تصویر لیں۔',

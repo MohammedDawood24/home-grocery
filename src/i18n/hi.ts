@@ -114,6 +114,8 @@ const hi = {
   noPermissionBills: 'आपको बिल अपलोड करने की अनुमति नहीं है।',
   billPhotoPrompt: 'अपने किराने के बिल की फ़ोटो लें या गैलरी से चुनें।',
   takePhotoOrChoose: 'फ़ोटो लें या इमेज चुनें',
+  takePhoto: 'फ़ोटो लें',
+  chooseFromGallery: 'गैलरी से चुनें',
   selectImageFile: 'कृपया एक इमेज फ़ाइल चुनें।',
   imageUnder10MB: 'इमेज 10 MB से कम होनी चाहिए।',
   couldNotReadItems: 'इस इमेज से कोई सामान नहीं पढ़ा जा सका। साफ़ फ़ोटो लें।',

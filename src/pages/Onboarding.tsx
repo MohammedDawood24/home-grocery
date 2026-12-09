@@ -28,8 +28,13 @@ export function Onboarding() {
       const homeId = await fn()
       switchHome(homeId)
       navigate('/', { replace: true })
-    } catch (e) {
-      setError((e as Error).message)
+    } catch (e: unknown) {
+      const err = e as { code?: string; message?: string }
+      if (err.code === 'functions/internal' || err.message?.startsWith('internal')) {
+        setError('Could not reach the server. Please check your internet connection and try again.')
+      } else {
+        setError(err.message ?? 'Something went wrong.')
+      }
     } finally {
       setBusy(false)
     }

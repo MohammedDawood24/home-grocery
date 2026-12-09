@@ -98,6 +98,19 @@ export async function joinHomeWithCode(code: string) {
   return res.data
 }
 
+export async function setMemberRole(homeId: string, targetUid: string, role: string) {
+  const call = httpsCallable<{ homeId: string; targetUid: string; role: string }, { success: boolean }>(
+    functions,
+    'setMemberRole',
+  )
+  await call({ homeId, targetUid, role })
+}
+
+export async function removeMember(homeId: string, targetUid: string) {
+  const call = httpsCallable<{ homeId: string; targetUid: string }, { success: boolean }>(functions, 'removeMember')
+  await call({ homeId, targetUid })
+}
+
 export async function leaveHome(homeId: string, uid: string) {
   await updateDoc(doc(db, 'homes', homeId), {
     memberUids: arrayRemove(uid),

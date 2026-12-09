@@ -4,6 +4,7 @@ import { useOnline } from './useOnline'
 
 const tabs = [
   { to: '/', label: 'Lists', icon: '📝', end: true },
+  { to: '/bills', label: 'Bills', icon: '🧾', end: false },
   { to: '/prices', label: 'Prices', icon: '₹', end: false },
   { to: '/home', label: 'Home', icon: '🏠', end: false },
 ]
@@ -57,7 +58,7 @@ export function Layout() {
       </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-        <div className="mx-auto grid max-w-lg grid-cols-3">
+        <div className="mx-auto grid max-w-lg grid-cols-4">
           {tabs.map((t) => (
             <NavLink
               key={t.to}

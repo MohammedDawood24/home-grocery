@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useActiveHome } from '../context/HomeContext'
 import type { Role } from '../lib/types'
-import { createInvite, leaveHome, updateHomeSettings } from '../services/homes'
+import { createInvite, leaveHome, removeMember, setMemberRole, updateHomeSettings } from '../services/homes'
 
 const ROLE_LABEL: Record<Role, string> = { owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' }
 
 export function HomeSettings() {
   const { home, isAdmin, me, role } = useActiveHome()
+  const isOwner = role === 'owner'
   const { signOutUser } = useAuth()
   const navigate = useNavigate()
   const [name, setName] = useState(home.name)
@@ -64,11 +65,44 @@ export function HomeSettings() {
                   {m.displayName[0]?.toUpperCase()}
                 </span>
               )}
-              <span className="flex-1">
+              <span className="flex-1 truncate">
                 {m.displayName}
                 {uid === me.uid && <span className="text-slate-500"> (you)</span>}
               </span>
-              <span className="text-sm text-slate-500">{ROLE_LABEL[m.role]}</span>
+              {isOwner && uid !== me.uid ? (
+                <div className="flex items-center gap-2">
+                  <select
+                    className="rounded border border-slate-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-800"
+                    value={m.role}
+                    disabled={busy}
+                    onChange={(e) =>
+                      run(async () => {
+                        await setMemberRole(home.id, uid, e.target.value)
+                        setMessage(`${m.displayName} is now ${ROLE_LABEL[e.target.value as Role]}.`)
+                      })
+                    }
+                  >
+                    <option value="admin">Admin</option>
+                    <option value="member">Member</option>
+                    <option value="viewer">Viewer</option>
+                  </select>
+                  <button
+                    className="text-sm text-red-600 hover:text-red-800 dark:text-red-400"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!confirm(`Remove ${m.displayName} from "${home.name}"?`)) return
+                      run(async () => {
+                        await removeMember(home.id, uid)
+                        setMessage(`${m.displayName} has been removed.`)
+                      })
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <span className="text-sm text-slate-500">{ROLE_LABEL[m.role]}</span>
+              )}
             </li>
           ))}
         </ul>

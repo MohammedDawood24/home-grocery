@@ -39,6 +39,12 @@ export interface Item {
   unit: Unit
   category: Category
   note: string
+  /** Last known unit price in ₹, filled from the price book or typed in. */
+  price?: number | null
+  /** Unit the price is for, as printed on the bill (kg, pc, …). */
+  priceUnit?: string | null
+  /** Shop that price came from. */
+  priceStore?: string | null
   checked: boolean
   addedBy: Person
   addedAt?: Timestamp | null

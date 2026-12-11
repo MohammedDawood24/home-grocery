@@ -63,12 +63,18 @@ export interface ItemInput {
   unit: Unit
   category: Category
   note: string
+  price?: number | null
+  priceUnit?: string | null
+  priceStore?: string | null
 }
 
 export async function addItem(homeId: string, listId: string, by: Person, input: ItemInput) {
   // Not awaited by callers that want instant UI: Firestore applies the write
   // locally first and syncs when online.
   return addDoc(itemsCol(homeId, listId), {
+    price: null,
+    priceUnit: null,
+    priceStore: null,
     ...input,
     name: input.name.trim(),
     note: input.note.trim(),

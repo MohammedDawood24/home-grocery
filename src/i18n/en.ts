@@ -164,6 +164,19 @@ const en = {
   // Compare sheet
   searchResultsNewTab: 'Search results open in a new tab',
   lastPaidOffline: 'Last paid offline',
+  priceLabel: 'Price (₹ per unit)',
+  priceStoreLabel: 'Shop',
+  priceFromBill: 'Filled from your bill: {price} at {store} on {date}',
+  useLastPaid: 'Use last paid: {price} at {store}',
+  noPastPrice: 'No past price for this item yet. Type one, or scan a bill.',
+  compareOnline: 'Online prices',
+  checkingOnlinePrices: 'Checking Amazon and Flipkart…',
+  onlinePricesFailed: 'Could not check online prices right now.',
+  noOnlineResults: 'No matching products found.',
+  storeUnavailable: 'Prices unavailable right now.',
+  searchOnStore: 'Search on {store}',
+  estTotal: 'Estimated total: {total}',
+  estTotalPartial: '{count} of {all} items priced',
   noPriceRecorded: 'No price recorded. Upload a bill on the Bills tab to track offline prices.',
 
   // Purchase history

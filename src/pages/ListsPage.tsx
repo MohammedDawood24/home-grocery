@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { InstallBanner } from '../components/InstallBanner'
 import { Sheet } from '../components/Sheet'
 import { useActiveHome } from '../context/HomeContext'
@@ -14,6 +14,7 @@ export function ListsPage() {
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
+  const navigate = useNavigate()
 
   useEffect(() => watchLists(home.id, setLists, (e) => setError(e.message)), [home.id])
 
@@ -22,7 +23,9 @@ export function ListsPage() {
     if (!name.trim()) return
     setCreating(false)
     setName('')
-    await createList(home.id, me.uid, name)
+    // Open the new list straight away so its "add" options are right there.
+    const id = createList(home.id, me.uid, name, (e) => setError(e.message))
+    navigate(`/lists/${id}`)
   }
 
   return (

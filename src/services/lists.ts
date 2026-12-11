@@ -8,6 +8,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
@@ -31,8 +32,10 @@ export function watchList(homeId: string, listId: string, onChange: (list: Groce
   )
 }
 
-export async function createList(homeId: string, uid: string, name: string) {
-  const ref = await addDoc(listsCol(homeId), { name: name.trim(), createdBy: uid, createdAt: serverTimestamp() })
+/** Returns the new list's id at once; the write syncs in the background. */
+export function createList(homeId: string, uid: string, name: string, onError?: (e: Error) => void) {
+  const ref = doc(listsCol(homeId))
+  setDoc(ref, { name: name.trim(), createdBy: uid, createdAt: serverTimestamp() }).catch((e: Error) => onError?.(e))
   return ref.id
 }
 

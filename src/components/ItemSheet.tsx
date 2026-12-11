@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useI18n } from '../context/I18nContext'
 import { guessCategory } from '../lib/parse'
-import { compareQuery, findPrice, formatINR, storeSearchLinks, type PriceBook } from '../lib/prices'
+import { compareQuery, findPrice, formatINR, type PriceBook } from '../lib/prices'
 import { CATEGORIES, UNITS, type Category, type Item, type Unit } from '../lib/types'
 import type { ItemInput } from '../services/lists'
+import { OnlinePrices } from './OnlinePrices'
 import { Sheet } from './Sheet'
 
 interface Props {
@@ -194,13 +195,7 @@ function ItemForm({ item, onSave, onDelete, priceBook }: Pick<Props, 'item' | 'o
       {name.trim() && (
         <div>
           <span className="label">{t('compareOnline')}</span>
-          <div className="grid grid-cols-2 gap-3">
-            {storeSearchLinks(compareQuery({ name, note })).map((s) => (
-              <a key={s.store} href={s.url} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                {s.store} ↗
-              </a>
-            ))}
-          </div>
+          <OnlinePrices query={compareQuery({ name, note })} delay={800} />
         </div>
       )}
 

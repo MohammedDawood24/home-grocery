@@ -1,6 +1,7 @@
 import { useI18n } from '../context/I18nContext'
-import { compareQuery, findPrice, formatINR, storeSearchLinks, type PriceBook } from '../lib/prices'
+import { compareQuery, findPrice, formatINR, type PriceBook } from '../lib/prices'
 import type { Item } from '../lib/types'
+import { OnlinePrices } from './OnlinePrices'
 import { Sheet } from './Sheet'
 
 interface Props {
@@ -37,15 +38,7 @@ export function CompareSheet({ item, priceBook, open, onClose }: Props) {
             {t('noPriceRecorded')}
           </div>
         )}
-        {storeSearchLinks(query).map((s) => (
-          <a key={s.store} href={s.url} target="_blank" rel="noopener noreferrer" className="card flex items-center justify-between">
-            <span>
-              <span className="block font-semibold">{s.store}</span>
-              <span className="text-sm text-slate-500">{t('searchResultsNewTab')}</span>
-            </span>
-            <span aria-hidden className="text-brand-700">↗</span>
-          </a>
-        ))}
+        {open && query && <OnlinePrices query={query} />}
       </div>
     </Sheet>
   )

@@ -35,6 +35,8 @@ export interface BillLineItem {
   unit: string
   unitPrice: number
   lineTotal: number
+  /** Only when list items were given: the list item this line is, or "". */
+  listItem?: string
 }
 
 export interface ParsedBill {
@@ -66,9 +68,22 @@ Rules:
 - Normalize item names to title case English.
 - If the bill is not readable or not a grocery bill, return {"storeName":"","date":"","items":[],"total":0}.`
 
-export async function parseBillImage(base64Data: string, mimeType: string): Promise<ParsedBill> {
+/** Extra instructions that ask Gemini to tie each bill line to a list item. */
+function listPrompt(listItems: string[]) {
+  return `
+The shopper bought these shopping list items (JSON array): ${JSON.stringify(listItems)}
+For every bill line also return "listItem": the exact string from that array for the same product, or "" if none.
+Match across brands, abbreviations, pack sizes and Indian names (for example "AMUL TAAZA 500ML" is "Milk", "Tamatar" is "Tomato").
+Use each list item for at most one bill line, and only when you are confident.`
+}
+
+/**
+ * Reads a bill with Gemini. With listItems, each bill line also names the
+ * list item it matches (see BillLineItem.listItem).
+ */
+export async function parseBillImage(base64Data: string, mimeType: string, listItems?: string[]): Promise<ParsedBill> {
   const request = [
-    PROMPT,
+    listItems?.length ? PROMPT + listPrompt(listItems) : PROMPT,
     { type: 'inlineData' as const, inlineData: { data: base64Data, mimeType } },
   ]
   let result
@@ -96,5 +111,6 @@ export async function parseBillImage(base64Data: string, mimeType: string): Prom
     throw e
   }
   const text = result.response.text()
-  return JSON.parse(text) as ParsedBill
+  const bill = JSON.parse(text) as ParsedBill
+  return { ...bill, items: Array.isArray(bill.items) ? bill.items : [] }
 }

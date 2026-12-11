@@ -25,6 +25,10 @@ export interface GroceryList {
   name: string
   createdBy: string
   createdAt?: Timestamp | null
+  /** True once every item on the list is bought. Unticking or adding an item reopens it. */
+  closed?: boolean
+  closedBy?: Person | null
+  closedAt?: Timestamp | null
 }
 
 export interface Person {

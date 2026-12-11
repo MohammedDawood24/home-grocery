@@ -4,7 +4,8 @@ import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
 import { parseBillImage, type ParsedBill } from '../lib/gemini'
 import { formatINR } from '../lib/prices'
-import type { Category, GroceryList, Unit } from '../lib/types'
+import { toUnit } from '../lib/parse'
+import type { Category, GroceryList } from '../lib/types'
 import type { PurchaseItem } from '../lib/types-bill'
 import { createNotification } from '../services/notifications'
 import { addItem, watchLists } from '../services/lists'
@@ -12,15 +13,6 @@ import { savePurchase } from '../services/purchases'
 import { publishCommunityPrices } from '../services/community'
 
 type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
-
-const UNIT_MAP: Record<string, Unit> = {
-  kg: 'kg', g: 'g', l: 'l', ml: 'ml', pc: 'pc', pcs: 'pc',
-  packet: 'packet', pack: 'packet', dozen: 'dozen', bunch: 'bunch',
-}
-
-function toUnit(raw: string): Unit {
-  return UNIT_MAP[raw.toLowerCase()] ?? 'pc'
-}
 
 function guessCategory(name: string): Category {
   const n = name.toLowerCase()

@@ -146,6 +146,13 @@ service cloud.firestore {
         }
       }
 
+      // Items ever added to a list, keyed by list name + item, for
+      // "Select from previous list".
+      match /listHistory/{entryId} {
+        allow read: if isMember(homeId);
+        allow create, update: if canEdit(homeId);
+      }
+
       match /notifications/{notifId} {
         allow read: if isMember(homeId);
         allow create: if canEdit(homeId);

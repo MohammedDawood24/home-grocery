@@ -172,6 +172,18 @@ const kn = {
   installIOSDesc: 'Safari ನಲ್ಲಿ Share (ಬಾಣದ ಚೌಕ) ಒತ್ತಿ, ನಂತರ Add to Home Screen ಆಯ್ಕೆಮಾಡಿ.',
   install: 'ಇನ್‌ಸ್ಟಾಲ್',
   notNow: 'ಈಗ ಬೇಡ',
+
+  // Previous-list picker
+  addNewItem: "ಹೊಸ ಐಟಂ ಸೇರಿಸಿ",
+  addNewItemHint: "ಪ್ರಮಾಣ, ಯೂನಿಟ್ ಮತ್ತು ಬೆಲೆಯೊಂದಿಗೆ ಐಟಂ ಬರೆಯಿರಿ",
+  selectFromPrevious: "ಹಿಂದಿನ ಪಟ್ಟಿಯಿಂದ ಆರಿಸಿ",
+  selectFromPreviousHint: "ನಿಮ್ಮ ಹಿಂದಿನ \"{name}\" ಪಟ್ಟಿಗಳಿಂದ ಐಟಂಗಳನ್ನು ಆರಿಸಿ",
+  pickFromPrevious: "ಹಿಂದಿನ \"{name}\" ಪಟ್ಟಿಗಳಿಂದ",
+  noPreviousItems: "ಹಿಂದಿನ \"{name}\" ಪಟ್ಟಿಗಳಲ್ಲಿ ಇನ್ನೂ ಐಟಂಗಳಿಲ್ಲ. ಈಗ ಸೇರಿಸುವವು ಮುಂದಿನ ಬಾರಿ ಇಲ್ಲಿ ಕಾಣುತ್ತವೆ.",
+  selectAll: "ಎಲ್ಲವನ್ನೂ ಆರಿಸಿ",
+  addSelected: "{count} ಐಟಂ ಸೇರಿಸಿ",
+  alreadyOnList: "ಈ ಪಟ್ಟಿಯಲ್ಲಿ ಈಗಾಗಲೇ ಇದೆ",
+  searchItems: "ಐಟಂ ಹುಡುಕಿ",
 } as const
 
 export default kn

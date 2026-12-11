@@ -207,6 +207,18 @@ const en = {
   installIOSDesc: 'In Safari, tap Share (the square with an arrow), then Add to Home Screen.',
   install: 'Install',
   notNow: 'Not now',
+
+  // Previous-list picker
+  addNewItem: "Add new item",
+  addNewItemHint: "Type an item with quantity, unit and price",
+  selectFromPrevious: "Select from previous list",
+  selectFromPreviousHint: "Pick items from your earlier \"{name}\" lists",
+  pickFromPrevious: "From previous \"{name}\" lists",
+  noPreviousItems: "No items from earlier \"{name}\" lists yet. Items you add now will show here next time.",
+  selectAll: "Select all",
+  addSelected: "Add {count} items",
+  alreadyOnList: "already on this list",
+  searchItems: "Search items",
 } as const
 
 export type TranslationKey = keyof typeof en

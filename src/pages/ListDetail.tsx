@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CompareSheet } from '../components/CompareSheet'
 import { ItemSheet } from '../components/ItemSheet'
+import { PastItemsSheet } from '../components/PastItemsSheet'
 import { Sheet } from '../components/Sheet'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
@@ -21,8 +22,10 @@ import {
   updateItem,
   watchItems,
   watchList,
+  watchLists,
   type ItemInput,
 } from '../services/lists'
+import { addItemsBulk, rememberItem } from '../services/listHistory'
 import { createNotification } from '../services/notifications'
 import { watchPriceBook } from '../services/purchases'
 import { startShopping, stopShopping, watchShoppers } from '../services/shopping'
@@ -52,9 +55,12 @@ export function ListDetail() {
   const [shoppers, setShoppers] = useState<ShoppingSession[]>([])
   const [priceBook, setPriceBook] = useState<PriceBook>({})
   const [community, setCommunity] = useState<CommunityPrice[]>([])
+  const [allLists, setAllLists] = useState<GroceryList[]>([])
+  const [picking, setPicking] = useState(false)
 
   useEffect(() => watchList(home.id, listId, setList), [home.id, listId])
   useEffect(() => watchItems(home.id, listId, setItems, (e) => setError(e.message)), [home.id, listId])
+  useEffect(() => watchLists(home.id, setAllLists, () => {}), [home.id])
   useEffect(() => watchFavorites(home.id, setFavorites, () => {}), [home.id])
   useEffect(() => watchShoppers(home.id, listId, setShoppers, () => {}), [home.id, listId])
   useEffect(() => watchPriceBook(home.id, setPriceBook, () => {}), [home.id])
@@ -113,24 +119,30 @@ export function ListDetail() {
 
   const report = (p: Promise<unknown>) => p.catch((e: Error) => setError(e.message))
 
+  // Every add also goes into the list-name history behind "Select from previous".
+  const add = (input: ItemInput) => {
+    if (list) rememberItem(home.id, list.name, input)
+    return report(addItem(home.id, listId, me, input))
+  }
+
   const onQuickAdd = (e: FormEvent) => {
     e.preventDefault()
     const parsed = parseQuickAdd(quick)
     if (!parsed) return
     setQuick('')
-    report(
-      addItem(home.id, listId, me, {
-        ...parsed,
-        category: guessCategory(parsed.name),
-        note: '',
-        ...priceFields(bestPrice(parsed.name)),
-      }),
-    )
+    add({
+      ...parsed,
+      category: guessCategory(parsed.name),
+      note: '',
+      ...priceFields(bestPrice(parsed.name)),
+    })
   }
 
   const onSave = (input: ItemInput) => {
-    if (editing) report(updateItem(home.id, listId, editing.id, input))
-    else report(addItem(home.id, listId, me, input))
+    if (editing) {
+      report(updateItem(home.id, listId, editing.id, input))
+      if (list) rememberItem(home.id, list.name, input)
+    } else add(input)
     setEditing(null)
     setAdding(false)
   }
@@ -185,7 +197,27 @@ export function ListDetail() {
         </div>
       )}
 
-      {items.length === 0 && <p className="text-slate-500">{t('nothingHereYet')}</p>}
+      {items.length === 0 && list && canEdit && (
+        <div className="mb-4 grid gap-3">
+          <button className="card flex items-center gap-3 text-left active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setAdding(true)}>
+            <span className="text-2xl">➕</span>
+            <span>
+              <span className="block font-semibold">{t('addNewItem')}</span>
+              <span className="block text-sm text-slate-500">{t('addNewItemHint')}</span>
+            </span>
+          </button>
+          <button className="card flex items-center gap-3 text-left active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setPicking(true)}>
+            <span className="text-2xl">📋</span>
+            <span>
+              <span className="block font-semibold">{t('selectFromPrevious')}</span>
+              <span className="block text-sm text-slate-500">
+                {t('selectFromPreviousHint', { name: list.name })}
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
+      {items.length === 0 && !canEdit && <p className="text-slate-500">{t('nothingHereYet')}</p>}
       {allDone && <p className="card mb-4 text-center text-lg">{t('allDone')}</p>}
       {estimate.count > 0 && (
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
@@ -250,6 +282,11 @@ export function ListDetail() {
               value={quick}
               onChange={(e) => setQuick(e.target.value)}
             />
+            {items.length > 0 && (
+              <button type="button" className="btn-secondary w-12 px-0" aria-label={t('selectFromPrevious')} title={t('selectFromPrevious')} onClick={() => setPicking(true)}>
+                📋
+              </button>
+            )}
             {favorites.length > 0 && (
               <button type="button" className="btn-secondary w-12 px-0" aria-label={t('addFromFavorites')} onClick={() => setShowFavs(true)}>
                 ★
@@ -285,6 +322,21 @@ export function ListDetail() {
             : undefined
         }
       />
+
+      {list && (
+        <PastItemsSheet
+          open={picking}
+          homeId={home.id}
+          list={list}
+          lists={allLists}
+          current={items}
+          onClose={() => setPicking(false)}
+          onAdd={(inputs) => {
+            setPicking(false)
+            report(addItemsBulk(home.id, listId, list.name, me, inputs))
+          }}
+        />
+      )}
 
       <CompareSheet
         open={comparing !== null}
@@ -323,7 +375,7 @@ export function ListDetail() {
               <button
                 className="flex-1 rounded-lg bg-slate-50 p-2 text-left dark:bg-slate-800"
                 onClick={() => {
-                  report(addItem(home.id, listId, me, { name: fav.name, quantity: fav.quantity, unit: fav.unit, category: fav.category, note: fav.note }))
+                  add({ name: fav.name, quantity: fav.quantity, unit: fav.unit, category: fav.category, note: fav.note })
                   setShowFavs(false)
                 }}
               >

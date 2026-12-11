@@ -172,6 +172,18 @@ const ur = {
   installIOSDesc: 'Safari میں Share (تیر والا باکس) دبائیں، پھر Add to Home Screen چنیں۔',
   install: 'انسٹال کریں',
   notNow: 'ابھی نہیں',
+
+  // Previous-list picker
+  addNewItem: "نیا آئٹم شامل کریں",
+  addNewItemHint: "مقدار، یونٹ اور قیمت کے ساتھ آئٹم لکھیں",
+  selectFromPrevious: "پچھلی فہرست سے منتخب کریں",
+  selectFromPreviousHint: "اپنی پچھلی \"{name}\" فہرستوں سے آئٹم چنیں",
+  pickFromPrevious: "پچھلی \"{name}\" فہرستوں سے",
+  noPreviousItems: "پچھلی \"{name}\" فہرستوں میں ابھی کوئی آئٹم نہیں۔ ابھی جو شامل کریں گے وہ اگلی بار یہاں دکھے گا۔",
+  selectAll: "سب منتخب کریں",
+  addSelected: "{count} آئٹم شامل کریں",
+  alreadyOnList: "اس فہرست میں پہلے سے ہے",
+  searchItems: "آئٹم تلاش کریں",
 } as const
 
 export default ur

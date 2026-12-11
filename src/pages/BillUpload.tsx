@@ -9,6 +9,7 @@ import type { PurchaseItem } from '../lib/types-bill'
 import { createNotification } from '../services/notifications'
 import { addItem, watchLists } from '../services/lists'
 import { savePurchase } from '../services/purchases'
+import { publishCommunityPrices } from '../services/community'
 
 type Stage = 'pick' | 'scanning' | 'review' | 'saving' | 'done'
 
@@ -125,7 +126,11 @@ export function BillUpload() {
     setStage('saving')
     setError(null)
     try {
-      await savePurchase(home.id, bill, me)
+      const purchaseId = await savePurchase(home.id, bill, me)
+      // Share prices with nearby homes; a failure here must not lose the bill.
+      await publishCommunityPrices(home, me.uid, bill, purchaseId).catch((e) =>
+        console.warn('Could not share prices with nearby homes', e),
+      )
 
       if (addToList && selectedListId) {
         let count = 0

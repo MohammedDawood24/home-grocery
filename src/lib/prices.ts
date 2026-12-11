@@ -1,4 +1,4 @@
-import type { PriceEntry } from './types-bill'
+import type { CommunityPrice, PriceEntry } from './types-bill'
 
 // Price check, MVP version: open each store's search page for the item.
 // Live prices from the Amazon Creators API and Flipkart Affiliate API come in
@@ -41,7 +41,7 @@ const words = (s: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .split(' ')
-    .filter((w) => w.length > 1 && !/^\d+(ml|l|g|gm|kg|pc|pcs)?$/.test(w))
+    .filter((w) => w.length > 1 && !/^\d+(ml|l|ltr|litre|liter|g|gm|gms|kg|pc|pcs)?$/.test(w))
 
 // Bills spell plurals loosely ("Onions" vs "Onion"), so compare word stems.
 const stem = (w: string) => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)
@@ -60,15 +60,8 @@ export function findPrice(book: PriceBook, name: string, note = ''): PriceMatch 
   let best: { entry: PriceMatch; score: number } | null = null
   for (const entry of Object.values(book)) {
     if (!entry?.name || !entry.lastPrice || !(entry.lastPrice.unitPrice > 0)) continue
-    const bookWords = new Set(words(entry.name).map(stem))
-    const typedInBook = nameWords.every((w) => bookWords.has(w))
-    const bookInTyped = bookWords.size > 0 && [...bookWords].every((w) => nameWords.includes(w))
-    if (!typedInBook && !bookInTyped) continue
-
-    // Exact name beats a longer bill name; each brand word that matches adds weight.
-    const exact = typedInBook && bookInTyped ? 10 : 0
-    const brand = noteWords.filter((w) => bookWords.has(w)).length * 3
-    const score = exact + brand
+    const score = matchScore(entry.name, nameWords, noteWords)
+    if (score == null) continue
     if (
       !best ||
       score > best.score ||
@@ -78,6 +71,57 @@ export function findPrice(book: PriceBook, name: string, note = ''): PriceMatch 
     }
   }
   return best?.entry ?? null
+}
+
+/**
+ * How well a bill name matches a typed name, or null for no match.
+ * A match needs every typed word in the bill name, or the other way round.
+ * An exact name beats a longer bill name; each matching brand word adds weight.
+ */
+function matchScore(billName: string, nameWords: string[], noteWords: string[]): number | null {
+  const bookWords = new Set(words(billName).map(stem))
+  const typedInBook = nameWords.every((w) => bookWords.has(w))
+  const bookInTyped = bookWords.size > 0 && [...bookWords].every((w) => nameWords.includes(w))
+  if (!typedInBook && !bookInTyped) return null
+  const exact = typedInBook && bookInTyped ? 10 : 0
+  const brand = noteWords.filter((w) => bookWords.has(w)).length * 3
+  return exact + brand
+}
+
+/**
+ * Prices other homes in the same pincode paid for an item, best match first,
+ * one per shop (the latest), at most `max`.
+ */
+export function findCommunityPrices(prices: CommunityPrice[], name: string, note = '', max = 5): CommunityPrice[] {
+  const nameWords = words(name).map(stem)
+  if (nameWords.length === 0) return []
+  const noteWords = words(note).map(stem)
+
+  const scored: { p: CommunityPrice; score: number }[] = []
+  for (const p of prices) {
+    if (!p?.name || !(p.unitPrice > 0)) continue
+    const score = matchScore(p.name, nameWords, noteWords)
+    if (score != null) scored.push({ p, score })
+  }
+  scored.sort((a, b) => b.score - a.score || b.p.date.localeCompare(a.p.date))
+
+  const seen = new Set<string>()
+  const out: CommunityPrice[] = []
+  for (const { p } of scored) {
+    const shop = p.storeName.trim().toLowerCase()
+    if (seen.has(shop)) continue
+    seen.add(shop)
+    out.push(p)
+    if (out.length >= max) break
+  }
+  return out
+}
+
+/** A community price in the shape of a price book match. */
+export function communityMatch(p: CommunityPrice | undefined): PriceMatch | null {
+  return p
+    ? { name: p.name, lastPrice: { storeName: p.storeName, unitPrice: p.unitPrice, unit: p.unit, date: p.date, purchaseId: p.purchaseId } }
+    : null
 }
 
 /** Price fields to store on a list item, from a price book match. */

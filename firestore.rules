@@ -30,6 +30,32 @@ service cloud.firestore {
       return isMember(homeId) && roleIn(homeId) != 'viewer';
     }
 
+    function activeHomeId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.activeHomeId;
+    }
+
+    function communityPriceValid(pincode, priceId) {
+      let d = request.resource.data;
+      let purchasePath = /databases/$(database)/documents/homes/$(d.homeId)/purchases/$(d.purchaseId);
+      return pincode.matches('^[1-9][0-9]{5}$')
+        && d.keys().hasOnly(['name', 'unitPrice', 'unit', 'storeName', 'date', 'homeId', 'uid', 'purchaseId', 'updatedAt'])
+        && d.homeId is string
+        && d.purchaseId is string
+        && priceId.matches('^' + d.homeId + '_.+')
+        && d.uid == request.auth.uid
+        && canEdit(d.homeId)
+        && homeData(d.homeId).pincode == pincode
+        && exists(purchasePath)
+        && get(purchasePath).data.storeName == d.storeName
+        && get(purchasePath).data.date == d.date
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 200
+        && d.unitPrice is number && d.unitPrice > 0 && d.unitPrice < 1000000
+        && d.unit is string && d.unit.size() <= 20
+        && d.storeName is string && d.storeName.size() <= 100
+        && d.date is string
+        && d.updatedAt == request.time;
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }
@@ -141,6 +167,24 @@ service cloud.firestore {
           allow create, update, delete: if canEdit(homeId);
         }
       }
+    }
+
+    // Community price book: bill prices shared with homes in the same pincode.
+    // Doc id is {homeId}_{item}_{shop}, so a home can only write its own docs.
+    match /communityPrices/{pincode}/items/{priceId} {
+      // Readable only when the user's active Home (users/{uid}.activeHomeId,
+      // which the app sets before listening) is in this pincode and they are
+      // a member of it.
+      allow read: if signedIn()
+        && homeData(activeHomeId()).pincode == pincode
+        && request.auth.uid in homeData(activeHomeId()).memberUids;
+
+      // Writable by an editor of the Home, from one of that Home's saved
+      // bills, under that Home's own pincode, and only for the Home's own docs.
+      allow create, update: if communityPriceValid(pincode, priceId)
+        && (resource == null || resource.data.homeId == request.resource.data.homeId);
+
+      allow delete: if canEdit(resource.data.homeId);
     }
 
     // Invite codes. Any signed-in user can read to validate; admins create;

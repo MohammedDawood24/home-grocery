@@ -22,6 +22,9 @@ and Cloud Functions; the web app is hosted on Vercel.
   in a basement supermarket and syncs later.
 - **Install**: install prompt on Android, Share > Add to Home Screen guide on iPhone.
 - **Price check**: per item, opens Amazon.in and Flipkart search.
+- **Prices near you**: when a bill is saved, its prices are shared with other homes in the
+  same pincode. Adding an item shows what nearby homes paid, shop by shop. Homes without
+  a pincode neither share nor see these prices.
 
 ## Coming next
 
@@ -53,6 +56,8 @@ homes/{homeId}                 name, city, pincode, ownerUid, memberUids[], memb
 homes/{homeId}/lists/{listId}  name, createdBy, createdAt
   items/{itemId}               name, quantity, unit, category, note, checked, addedBy, checkedBy
 invites/{code}                 homeId, createdBy, expiresAt, usedBy
+communityPrices/{pincode}/items/{homeId}_{item}_{shop}
+                               name, unitPrice, unit, storeName, date, homeId, uid, purchaseId
 ```
 
 Clients can never add themselves to a Home. Joining goes through the `joinHome`

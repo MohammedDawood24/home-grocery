@@ -26,3 +26,16 @@ export interface PriceEntry {
   date: string
   purchaseId: string
 }
+
+/** A bill price shared with other homes in the same pincode. */
+export interface CommunityPrice {
+  id: string
+  name: string
+  unitPrice: number
+  unit: string
+  storeName: string
+  date: string
+  homeId: string
+  uid: string
+  purchaseId: string
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { CompareSheet } from '../components/CompareSheet'
 import { ItemSheet } from '../components/ItemSheet'
@@ -6,7 +6,9 @@ import { Sheet } from '../components/Sheet'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
 import { guessCategory, parseQuickAdd } from '../lib/parse'
-import { estimateCost, findPrice, formatINR, priceFields, type PriceBook } from '../lib/prices'
+import { communityMatch, estimateCost, findCommunityPrices, findPrice, formatINR, priceFields, type PriceBook } from '../lib/prices'
+import type { CommunityPrice } from '../lib/types-bill'
+import { watchCommunityPrices } from '../services/community'
 import { CATEGORIES, type FavoriteItem, type GroceryList, type Item, type ShoppingSession } from '../lib/types'
 import { addFavorite, removeFavorite, watchFavorites } from '../services/favorites'
 import {
@@ -49,20 +51,35 @@ export function ListDetail() {
   const [showFavs, setShowFavs] = useState(false)
   const [shoppers, setShoppers] = useState<ShoppingSession[]>([])
   const [priceBook, setPriceBook] = useState<PriceBook>({})
+  const [community, setCommunity] = useState<CommunityPrice[]>([])
 
   useEffect(() => watchList(home.id, listId, setList), [home.id, listId])
   useEffect(() => watchItems(home.id, listId, setItems, (e) => setError(e.message)), [home.id, listId])
   useEffect(() => watchFavorites(home.id, setFavorites, () => {}), [home.id])
   useEffect(() => watchShoppers(home.id, listId, setShoppers, () => {}), [home.id, listId])
   useEffect(() => watchPriceBook(home.id, setPriceBook, () => {}), [home.id])
+  useEffect(
+    () =>
+      watchCommunityPrices(me.uid, { id: home.id, pincode: home.pincode }, setCommunity, (e) =>
+        console.warn('Community prices unavailable', e),
+      ),
+    [me.uid, home.id, home.pincode],
+  )
+
+  // This home's bills first, then the best match a nearby home paid.
+  const bestPrice = useCallback(
+    (name: string, note = '') =>
+      findPrice(priceBook, name, note) ?? communityMatch(findCommunityPrices(community, name, note, 1)[0]),
+    [priceBook, community],
+  )
 
   // Items added before prices were saved on them still pick up a bill price.
   const priced = useMemo(
     () =>
       items.map((i) =>
-        i.price != null ? i : { ...i, ...priceFields(findPrice(priceBook, i.name, i.note)) },
+        i.price != null ? i : { ...i, ...priceFields(bestPrice(i.name, i.note)) },
       ),
-    [items, priceBook],
+    [items, bestPrice],
   )
 
   const { groups, checked, estimate } = useMemo(() => {
@@ -106,7 +123,7 @@ export function ListDetail() {
         ...parsed,
         category: guessCategory(parsed.name),
         note: '',
-        ...priceFields(findPrice(priceBook, parsed.name)),
+        ...priceFields(bestPrice(parsed.name)),
       }),
     )
   }
@@ -257,6 +274,8 @@ export function ListDetail() {
         }}
         onSave={onSave}
         priceBook={priceBook}
+        community={community}
+        pincode={home.pincode}
         onDelete={
           editing
             ? () => {

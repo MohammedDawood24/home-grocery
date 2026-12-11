@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useI18n } from '../context/I18nContext'
 import { guessCategory } from '../lib/parse'
-import { compareQuery, findPrice, formatINR, type PriceBook } from '../lib/prices'
+import { communityMatch, compareQuery, findCommunityPrices, findPrice, formatINR, type PriceBook } from '../lib/prices'
+import type { CommunityPrice } from '../lib/types-bill'
+import { isValidPincode } from '../services/community'
 import { CATEGORIES, UNITS, type Category, type Item, type Unit } from '../lib/types'
 import type { ItemInput } from '../services/lists'
 import { OnlinePrices } from './OnlinePrices'
@@ -15,19 +17,38 @@ interface Props {
   onDelete?: () => void
   /** Past bill prices, used to fill in the price while the name is typed. */
   priceBook: PriceBook
+  /** Bill prices from other homes in the same pincode. */
+  community: CommunityPrice[]
+  /** This home's pincode; community prices need one. */
+  pincode: string
 }
 
 /** Add or edit an item: name, quantity stepper, unit, category, brand note. */
-export function ItemSheet({ item, open, onClose, onSave, onDelete, priceBook }: Props) {
+export function ItemSheet({ item, open, onClose, onSave, onDelete, priceBook, community, pincode }: Props) {
   return (
     <Sheet open={open} title={item ? 'Edit item' : 'Add item'} onClose={onClose}>
       {/* Remount the form for each item so its fields start from that item. */}
-      <ItemForm key={item?.id ?? 'new'} item={item} onSave={onSave} onDelete={onDelete} priceBook={priceBook} />
+      <ItemForm
+        key={item?.id ?? 'new'}
+        item={item}
+        onSave={onSave}
+        onDelete={onDelete}
+        priceBook={priceBook}
+        community={community}
+        pincode={pincode}
+      />
     </Sheet>
   )
 }
 
-function ItemForm({ item, onSave, onDelete, priceBook }: Pick<Props, 'item' | 'onSave' | 'onDelete' | 'priceBook'>) {
+function ItemForm({
+  item,
+  onSave,
+  onDelete,
+  priceBook,
+  community,
+  pincode,
+}: Pick<Props, 'item' | 'onSave' | 'onDelete' | 'priceBook' | 'community' | 'pincode'>) {
   const { t } = useI18n()
   const [name, setName] = useState(item?.name ?? '')
   const [quantity, setQuantity] = useState(item?.quantity ?? 1)
@@ -40,7 +61,11 @@ function ItemForm({ item, onSave, onDelete, priceBook }: Pick<Props, 'item' | 'o
   const [store, setStore] = useState(item?.priceStore ?? '')
   const [priceUnit, setPriceUnit] = useState<string | null>(item?.priceUnit ?? null)
 
-  const match = name.trim() ? findPrice(priceBook, name, note) : null
+  const ownMatch = name.trim() ? findPrice(priceBook, name, note) : null
+  const nearby = name.trim() ? findCommunityPrices(community, name, note) : []
+  // No bill of our own for this item: fall back to what a nearby home paid.
+  const match = ownMatch ?? communityMatch(nearby[0])
+  const fromNearby = !ownMatch && match !== null
   const shownPrice = priceEdited ? priceText : match ? String(match.lastPrice.unitPrice) : ''
   const shownStore = priceEdited ? store : (match?.lastPrice.storeName ?? '')
   const shownUnit = priceEdited ? priceUnit : (match?.lastPrice.unit || null)
@@ -50,6 +75,13 @@ function ItemForm({ item, onSave, onDelete, priceBook }: Pick<Props, 'item' | 'o
     setPriceText(shownPrice)
     setStore(shownStore)
     setPriceUnit(shownUnit)
+  }
+
+  const pickNearby = (p: CommunityPrice) => {
+    setPriceEdited(true)
+    setPriceText(String(p.unitPrice))
+    setStore(p.storeName)
+    setPriceUnit(p.unit || null)
   }
 
   const effectiveCategory = category ?? guessCategory(name)
@@ -171,7 +203,7 @@ function ItemForm({ item, onSave, onDelete, priceBook }: Pick<Props, 'item' | 'o
         </div>
         <p className="mt-1 text-xs text-slate-500">
           {!priceEdited && match
-            ? t('priceFromBill', {
+            ? t(fromNearby ? 'priceFromNearby' : 'priceFromBill', {
                 price: `${formatINR(match.lastPrice.unitPrice)}${match.lastPrice.unit ? `/${match.lastPrice.unit}` : ''}`,
                 store: match.lastPrice.storeName,
                 date: match.lastPrice.date,
@@ -191,6 +223,44 @@ function ItemForm({ item, onSave, onDelete, priceBook }: Pick<Props, 'item' | 'o
                 : null}
         </p>
       </div>
+
+      {name.trim() && (
+        <div>
+          <span className="label">{t('nearbyPrices')}</span>
+          {!isValidPincode(pincode) ? (
+            <p className="text-sm text-slate-500">{t('addPincodeForNearby')}</p>
+          ) : nearby.length === 0 ? (
+            <p className="text-sm text-slate-500">{t('noNearbyPrices', { pincode })}</p>
+          ) : (
+            <div className="card p-3">
+              <ul className="grid gap-2">
+                {nearby.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      className="flex w-full items-baseline justify-between gap-3 text-left text-sm"
+                      onClick={() => pickNearby(p)}
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium text-slate-700 dark:text-slate-200">{p.storeName || '—'}</span>
+                        <span className="line-clamp-1 text-xs text-slate-500">
+                          {p.name}
+                          {p.date ? ` · ${p.date}` : ''}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-bold text-brand-700 dark:text-brand-400">
+                        {formatINR(p.unitPrice)}
+                        {p.unit ? `/${p.unit}` : ''}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-slate-500">{t('nearbyPricesHint', { pincode })}</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {name.trim() && (
         <div>

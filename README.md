@@ -39,6 +39,7 @@ src/
   services/     Firestore reads and writes (homes, lists, items)
   components/   Layout, bottom sheets, install banner
   pages/        Sign in, onboarding, lists, list detail, prices, Home settings
+api/            Vercel serverless functions (scan-bill: reads bills with Claude)
 functions/      Cloud Functions (joinHome), region asia-south1
 firestore.rules Security rules: data is readable only by members of its Home
 firebase.json   Firestore, Functions and emulator config
@@ -111,6 +112,9 @@ network address. (Install as an app needs HTTPS, so use the deployed site for th
    Vite and uses `vercel.json` (build `npm run build`, output `dist`).
 2. Under **Settings > Environment Variables**, add every `VITE_FIREBASE_*` value from
    `.env.local` (leave out `VITE_USE_EMULATORS`, or set it to `false`).
+   Also add `ANTHROPIC_API_KEY` (from [console.anthropic.com](https://console.anthropic.com)
+   > API Keys) for bill scanning. It is only read by `api/scan-bill.ts` on the server and
+   never reaches the browser.
 3. Deploy. Every push to `main` deploys to production, and every PR gets a preview URL.
 4. In Firebase, **Authentication > Settings > Authorized domains**: add your Vercel domain
    (for example `home-grocery.vercel.app`). Preview URLs change per PR, so add one there

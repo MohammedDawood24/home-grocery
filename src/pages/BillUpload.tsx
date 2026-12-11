@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
-import { parseBillImage, type ParsedBill } from '../lib/gemini'
+import { scanBill, type ParsedBill } from '../lib/billScan'
 import { formatINR } from '../lib/prices'
 import type { Category, GroceryList, Unit } from '../lib/types'
 import type { PurchaseItem } from '../lib/types-bill'
@@ -82,8 +82,7 @@ export function BillUpload() {
         setStage('scanning')
 
         try {
-          const base64 = dataUrl.split(',')[1]
-          const parsed = await parseBillImage(base64, file.type)
+          const parsed = await scanBill(file)
           if (!parsed.items.length) {
             setError(t('couldNotReadItems'))
             setStage('pick')

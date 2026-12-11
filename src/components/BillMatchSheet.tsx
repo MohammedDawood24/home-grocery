@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
 import { lineUnitPrice, matchBillToList } from '../lib/billMatch'
-import { parseBillImage, type ParsedBill } from '../lib/gemini'
+import { BillScanError, parseBillImage, type ParsedBill } from '../lib/gemini'
 import { guessCategory, toUnit } from '../lib/parse'
 import { formatINR } from '../lib/prices'
 import type { Item } from '../lib/types'
@@ -80,7 +80,7 @@ export function BillMatchSheet({ open, listId, listName, items, onClose }: Props
         setMatches(matchBillToList(items, parsed.items))
         setStage('review')
       } catch (e) {
-        setError((e as Error).message)
+        setError(e instanceof BillScanError ? t(e.key, { details: e.details ?? '' }) : (e as Error).message)
         setStage('pick')
       }
     }

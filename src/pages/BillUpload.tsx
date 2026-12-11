@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
-import { parseBillImage, type ParsedBill } from '../lib/gemini'
+import { BillScanError, parseBillImage, type ParsedBill } from '../lib/gemini'
 import { formatINR } from '../lib/prices'
 import { toUnit } from '../lib/parse'
 import type { Category, GroceryList } from '../lib/types'
@@ -85,7 +85,7 @@ export function BillUpload() {
           setBill(parsed)
           setStage('review')
         } catch (e) {
-          setError((e as Error).message)
+          setError(e instanceof BillScanError ? t(e.key, { details: e.details ?? '' }) : (e as Error).message)
           setStage('pick')
         }
       }

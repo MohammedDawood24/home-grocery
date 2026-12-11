@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
 import { connectAuthEmulator, getAuth, GoogleAuthProvider } from 'firebase/auth'
 import {
   connectFirestoreEmulator,
@@ -26,6 +27,25 @@ export const useEmulators = env.VITE_USE_EMULATORS === 'true'
 export const app = initializeApp(
   firebaseConfigured ? firebaseConfig : { apiKey: 'demo', projectId: 'demo-home-grocery', appId: 'demo' },
 )
+
+// App Check proves requests come from this app, so nobody can burn the free
+// Gemini quota with the public API key. Firebase AI Logic rejects calls
+// without a valid App Check token once enforcement is on ("App Check token
+// is invalid"). reCAPTCHA v3 is free and works on the Spark plan.
+// On localhost, set VITE_APPCHECK_DEBUG_TOKEN to a debug token registered in
+// Firebase console > App Check > Apps > Manage debug tokens.
+const recaptchaSiteKey = env.VITE_RECAPTCHA_SITE_KEY
+if (firebaseConfigured && !useEmulators && recaptchaSiteKey) {
+  if (env.VITE_APPCHECK_DEBUG_TOKEN) {
+    ;(self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string }).FIREBASE_APPCHECK_DEBUG_TOKEN =
+      env.VITE_APPCHECK_DEBUG_TOKEN
+  }
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+    isTokenAutoRefreshEnabled: true,
+  })
+}
+export const appCheckConfigured = Boolean(recaptchaSiteKey)
 
 export const auth = getAuth(app)
 export const googleProvider = new GoogleAuthProvider()

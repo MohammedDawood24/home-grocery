@@ -21,6 +21,11 @@ and Cloud Functions; the web app is hosted on Vercel.
 - **Offline**: Firestore offline persistence plus a service worker, so the list works
   in a basement supermarket and syncs later.
 - **Install**: install prompt on Android, Share > Add to Home Screen guide on iPhone.
+- **Auto-close**: a list marks itself completed once every item is bought, moves to a
+  Completed section, and reopens if an item is unticked or added. "Shop again" unticks all.
+- **Match a bill to a list**: inside a list, tap 🧾 and upload the bill (photo or PDF).
+  Gemini reads it, items found on it are ticked as bought with the price paid, and anything
+  not found is shown so you can pick the bill line or tick it by hand.
 - **Price check**: per item, opens Amazon.in and Flipkart search.
 - **Prices near you**: when a bill is saved, its prices are shared with other homes in the
   same pincode. Adding an item shows what nearby homes paid, shop by shop. Homes without
@@ -53,7 +58,7 @@ vercel.json     Vercel hosting: SPA routing and service worker caching headers
 ```
 users/{uid}
 homes/{homeId}                 name, city, pincode, ownerUid, memberUids[], members{uid: {role, displayName}}
-homes/{homeId}/lists/{listId}  name, createdBy, createdAt
+homes/{homeId}/lists/{listId}  name, createdBy, createdAt, closed, closedBy, closedAt
   items/{itemId}               name, quantity, unit, category, note, checked, addedBy, checkedBy
 invites/{code}                 homeId, createdBy, expiresAt, usedBy
 communityPrices/{pincode}/items/{homeId}_{item}_{shop}

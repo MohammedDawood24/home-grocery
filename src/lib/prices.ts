@@ -145,3 +145,66 @@ export function estimateCost(item: { quantity: number; unit: string; price?: num
   if (billUnit === 'ml' && item.unit === 'l') return item.price * item.quantity * 1000
   return null
 }
+
+/** Letter pairs of a name, for spotting OCR typos ("Tomoto" vs "Tomato"). */
+function bigrams(s: string): string[] {
+  const t = s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  const out: string[] = []
+  for (let i = 0; i < t.length - 1; i++) out.push(t.slice(i, i + 2))
+  return out
+}
+
+function dice(a: string, b: string): number {
+  const x = bigrams(a)
+  const y = bigrams(b)
+  if (!x.length || !y.length) return 0
+  const pool = [...y]
+  let hits = 0
+  for (const g of x) {
+    const i = pool.indexOf(g)
+    if (i >= 0) {
+      hits++
+      pool.splice(i, 1)
+    }
+  }
+  return (2 * hits) / (x.length + y.length)
+}
+
+/**
+ * How likely a bill line and a list item are the same thing, or null.
+ * Strongest: every word of one name is in the other (as price lookups use).
+ * Then: most words shared. Last: names that are spelled almost alike.
+ */
+export function nameSimilarity(billName: string, itemName: string, itemNote = ''): number | null {
+  const nameWords = words(itemName).map(stem)
+  if (nameWords.length === 0) return null
+  const strict = matchScore(billName, nameWords, words(itemNote).map(stem))
+  if (strict != null) return 100 + strict
+
+  const billWords = new Set(words(billName).map(stem))
+  const shared = nameWords.filter((w) => billWords.has(w)).length
+  const overlap = shared / Math.min(nameWords.length, billWords.size || 1)
+  if (shared > 0 && overlap >= 0.5) return 50 + overlap * 10
+
+  // OCR slips: every item word is in the bill, give or take a letter or two.
+  const near = (w: string) => [...billWords].some((b) => w.length >= 4 && editDistance(w, b) <= (w.length >= 7 ? 2 : 1))
+  if (nameWords.every(near)) return 40
+
+  // Compare the item with each bill word and with the whole bill name.
+  const spelled = Math.max(dice(billName, itemName), ...[...billWords].map((w) => dice(w, itemName)))
+  if (spelled >= 0.75) return spelled * 40
+  return null
+}
+
+function editDistance(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    prev = cur
+  }
+  return prev[b.length]
+}

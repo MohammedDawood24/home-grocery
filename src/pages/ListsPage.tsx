@@ -45,8 +45,17 @@ export function ListsPage() {
       {lists?.length === 0 && <p className="text-slate-500">{t('noListsYet')}</p>}
 
       <div className="grid gap-3">
-        {lists?.map((l) => <ListCard key={l.id} homeId={home.id} list={l} />)}
+        {lists?.filter((l) => !l.closed).map((l) => <ListCard key={l.id} homeId={home.id} list={l} />)}
       </div>
+
+      {lists?.some((l) => l.closed) && (
+        <>
+          <h2 className="mt-6 mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{t('completedLists')}</h2>
+          <div className="grid gap-3">
+            {lists.filter((l) => l.closed).map((l) => <ListCard key={l.id} homeId={home.id} list={l} />)}
+          </div>
+        </>
+      )}
 
       <Sheet open={creating} title={t('newListTitle')} onClose={() => setCreating(false)}>
         <form className="grid gap-3" onSubmit={onCreate}>
@@ -84,12 +93,21 @@ function ListCard({ homeId, list }: { homeId: string; list: GroceryList }) {
   const pct = total ? Math.round((done / total) * 100) : 0
 
   return (
-    <Link to={`/lists/${list.id}`} className="card block active:bg-slate-50 dark:active:bg-slate-800">
-      <div className="flex items-baseline justify-between">
-        <span className="text-lg font-semibold">{list.name}</span>
-        <span className="text-sm text-slate-500">
-          {items === null ? '…' : total === 0 ? t('empty') : t('xOfYBought', { done, total })}
-        </span>
+    <Link
+      to={`/lists/${list.id}`}
+      className={`card block active:bg-slate-50 dark:active:bg-slate-800 ${list.closed ? 'opacity-70' : ''}`}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={`text-lg font-semibold ${list.closed ? 'line-through decoration-brand-600' : ''}`}>{list.name}</span>
+        {list.closed ? (
+          <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-800 dark:bg-brand-900/40 dark:text-brand-200">
+            ✅ {t('completed')}
+          </span>
+        ) : (
+          <span className="text-sm text-slate-500">
+            {items === null ? '…' : total === 0 ? t('empty') : t('xOfYBought', { done, total })}
+          </span>
+        )}
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
         <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${pct}%` }} />

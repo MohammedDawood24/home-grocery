@@ -110,3 +110,69 @@ export async function clearChecked(homeId: string, listId: string, items: Item[]
   items.filter((i) => i.checked).forEach((i) => batch.delete(doc(itemsCol(homeId, listId), i.id)))
   await batch.commit()
 }
+
+/** Marks a list as done. closedBy is whoever ticked the last item. */
+export async function closeList(homeId: string, listId: string, by: Person) {
+  await updateDoc(doc(listsCol(homeId), listId), { closed: true, closedBy: by, closedAt: serverTimestamp() })
+}
+
+export async function reopenList(homeId: string, listId: string) {
+  await updateDoc(doc(listsCol(homeId), listId), { closed: false, closedBy: null, closedAt: null })
+}
+
+/** "Shop again": unticks every item and reopens the list, keeping the prices. */
+export async function uncheckAll(homeId: string, listId: string, items: Item[]) {
+  const batch = writeBatch(db)
+  items
+    .filter((i) => i.checked)
+    .forEach((i) => batch.update(doc(itemsCol(homeId, listId), i.id), { checked: false, checkedBy: null, checkedAt: null }))
+  batch.update(doc(listsCol(homeId), listId), { closed: false, closedBy: null, closedAt: null })
+  await batch.commit()
+}
+
+export interface BillPriceUpdate {
+  itemId: string
+  /** Already ticked items keep who bought them; only the price changes. */
+  alreadyChecked: boolean
+  price: number | null
+  priceUnit: string | null
+  priceStore: string | null
+}
+
+/**
+ * Applies a matched bill in one write: ticks the matched items, stores the
+ * bill's prices on them, and adds any extra bill lines as bought items.
+ */
+export async function applyBillToList(
+  homeId: string,
+  listId: string,
+  by: Person,
+  updates: BillPriceUpdate[],
+  extras: ItemInput[],
+) {
+  const batch = writeBatch(db)
+  for (const u of updates) {
+    const prices = { price: u.price, priceUnit: u.priceUnit, priceStore: u.priceStore }
+    batch.update(
+      doc(itemsCol(homeId, listId), u.itemId),
+      u.alreadyChecked ? prices : { ...prices, checked: true, checkedBy: by, checkedAt: serverTimestamp() },
+    )
+  }
+  for (const input of extras) {
+    batch.set(doc(itemsCol(homeId, listId)), {
+      price: null,
+      priceUnit: null,
+      priceStore: null,
+      ...input,
+      name: input.name.trim(),
+      note: input.note.trim(),
+      checked: true,
+      addedBy: by,
+      addedAt: serverTimestamp(),
+      checkedBy: by,
+      checkedAt: serverTimestamp(),
+    })
+  }
+  await batch.commit()
+}
+

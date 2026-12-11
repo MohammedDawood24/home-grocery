@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { BillMatchSheet } from '../components/BillMatchSheet'
 import { CompareSheet } from '../components/CompareSheet'
 import { ItemSheet } from '../components/ItemSheet'
 import { PastItemsSheet } from '../components/PastItemsSheet'
@@ -15,10 +16,13 @@ import { addFavorite, removeFavorite, watchFavorites } from '../services/favorit
 import {
   addItem,
   clearChecked,
+  closeList,
   deleteItem,
   deleteList,
   renameList,
+  reopenList,
   setItemChecked,
+  uncheckAll,
   updateItem,
   watchItems,
   watchList,
@@ -57,6 +61,7 @@ export function ListDetail() {
   const [community, setCommunity] = useState<CommunityPrice[]>([])
   const [allLists, setAllLists] = useState<GroceryList[]>([])
   const [picking, setPicking] = useState(false)
+  const [matchingBill, setMatchingBill] = useState(false)
 
   useEffect(() => watchList(home.id, listId, setList), [home.id, listId])
   useEffect(() => watchItems(home.id, listId, setItems, (e) => setError(e.message)), [home.id, listId])
@@ -71,6 +76,24 @@ export function ListDetail() {
       ),
     [me.uid, home.id, home.pincode],
   )
+
+  // A list closes itself once every item is bought, and reopens when an item
+  // is unticked or a new one added. Every open copy of the list may write the
+  // same state; closedBy is whoever ticked the last item, and only they notify.
+  useEffect(() => {
+    if (!list || !canEdit || items.length === 0) return
+    const done = items.every((i) => i.checked)
+    if (done && !list.closed) {
+      const last = items.reduce((a, b) => ((b.checkedAt?.toMillis() ?? Infinity) > (a.checkedAt?.toMillis() ?? Infinity) ? b : a))
+      const by = last.checkedBy ?? me
+      closeList(home.id, listId, by).catch((e: Error) => setError(e.message))
+      if (by.uid === me.uid) {
+        createNotification(home.id, 'shopping_done', me.uid, me.name, `${me.name} bought everything on "${list.name}"`)
+      }
+    } else if (!done && list.closed) {
+      reopenList(home.id, listId).catch((e: Error) => setError(e.message))
+    }
+  }, [list, items, canEdit, home.id, listId, me])
 
   // This home's bills first, then the best match a nearby home paid.
   const bestPrice = useCallback(
@@ -178,6 +201,16 @@ export function ListDetail() {
         >
           🛒 {shopping ? t('shopping') : t('shop')}
         </button>
+        {canEdit && items.length > 0 && (
+          <button
+            className="h-10 w-10 rounded-full text-xl"
+            aria-label={t('matchBill')}
+            title={t('matchBill')}
+            onClick={() => setMatchingBill(true)}
+          >
+            🧾
+          </button>
+        )}
         {canEdit && (
           <button className="h-10 w-10 rounded-full text-xl" aria-label={t('listOptions')} onClick={() => setMenuOpen(true)}>
             ⋯
@@ -218,7 +251,35 @@ export function ListDetail() {
         </div>
       )}
       {items.length === 0 && !canEdit && <p className="text-slate-500">{t('nothingHereYet')}</p>}
-      {allDone && <p className="card mb-4 text-center text-lg">{t('allDone')}</p>}
+      {list?.closed && allDone ? (
+        <div className="card mb-4 border-2 border-brand-600 bg-brand-50 text-center dark:bg-brand-900/20">
+          <p className="text-lg font-semibold text-brand-800 dark:text-brand-200">✅ {t('listCompleted')}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            {t('listCompletedDesc', { count: items.length })}
+            {list.closedBy ? ` · ${t('boughtBy', { name: list.closedBy.name })}` : ''}
+            {list.closedAt ? ` · ${list.closedAt.toDate().toLocaleDateString()}` : ''}
+          </p>
+          {canEdit && (
+            <button className="btn-secondary mt-3 w-full" onClick={() => report(uncheckAll(home.id, listId, items))}>
+              {t('shopAgain')}
+            </button>
+          )}
+        </div>
+      ) : (
+        allDone && <p className="card mb-4 text-center text-lg">{t('allDone')}</p>
+      )}
+      {canEdit && !allDone && items.length > 0 && (
+        <button
+          className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-dashed border-slate-300 p-3 text-left active:bg-slate-50 dark:border-slate-700 dark:active:bg-slate-800"
+          onClick={() => setMatchingBill(true)}
+        >
+          <span className="text-2xl">🧾</span>
+          <span>
+            <span className="block font-semibold">{t('matchBill')}</span>
+            <span className="block text-sm text-slate-500">{t('matchBillHint')}</span>
+          </span>
+        </button>
+      )}
       {estimate.count > 0 && (
         <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
           <span className="font-semibold">{t('estTotal', { total: formatINR(estimate.total) })}</span>
@@ -335,6 +396,16 @@ export function ListDetail() {
             setPicking(false)
             report(addItemsBulk(home.id, listId, list.name, me, inputs))
           }}
+        />
+      )}
+
+      {list && (
+        <BillMatchSheet
+          open={matchingBill}
+          listId={listId}
+          listName={list.name}
+          items={items}
+          onClose={() => setMatchingBill(false)}
         />
       )}
 

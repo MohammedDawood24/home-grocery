@@ -11,6 +11,11 @@ const UNIT_ALIASES: Record<string, Unit> = {
   bunch: 'bunch', bunches: 'bunch',
 }
 
+/** A unit as printed on a bill ("Kgs", "PCS", "Ltr") as one of ours; "pc" when unknown. */
+export function toUnit(raw: string | null | undefined): Unit {
+  return UNIT_ALIASES[(raw ?? '').trim().toLowerCase().replace(/\.$/, '')] ?? 'pc'
+}
+
 export interface ParsedItem {
   name: string
   quantity: number

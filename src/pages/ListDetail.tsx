@@ -6,7 +6,7 @@ import { Sheet } from '../components/Sheet'
 import { useActiveHome } from '../context/HomeContext'
 import { useI18n } from '../context/I18nContext'
 import { guessCategory, parseQuickAdd } from '../lib/parse'
-import { compareQuery } from '../lib/prices'
+import { estimateCost, findPrice, formatINR, priceFields, type PriceBook } from '../lib/prices'
 import { CATEGORIES, type FavoriteItem, type GroceryList, type Item, type ShoppingSession } from '../lib/types'
 import { addFavorite, removeFavorite, watchFavorites } from '../services/favorites'
 import {
@@ -22,6 +22,7 @@ import {
   type ItemInput,
 } from '../services/lists'
 import { createNotification } from '../services/notifications'
+import { watchPriceBook } from '../services/purchases'
 import { startShopping, stopShopping, watchShoppers } from '../services/shopping'
 
 function formatQty(item: Pick<Item, 'quantity' | 'unit'>) {
@@ -41,29 +42,46 @@ export function ListDetail() {
   const [quick, setQuick] = useState('')
   const [editing, setEditing] = useState<Item | null>(null)
   const [adding, setAdding] = useState(false)
-  const [comparing, setComparing] = useState<string | null>(null)
+  const [comparing, setComparing] = useState<Item | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [shopping, setShopping] = useState(false)
   const [favorites, setFavorites] = useState<FavoriteItem[]>([])
   const [showFavs, setShowFavs] = useState(false)
   const [shoppers, setShoppers] = useState<ShoppingSession[]>([])
+  const [priceBook, setPriceBook] = useState<PriceBook>({})
 
   useEffect(() => watchList(home.id, listId, setList), [home.id, listId])
   useEffect(() => watchItems(home.id, listId, setItems, (e) => setError(e.message)), [home.id, listId])
   useEffect(() => watchFavorites(home.id, setFavorites, () => {}), [home.id])
   useEffect(() => watchShoppers(home.id, listId, setShoppers, () => {}), [home.id, listId])
+  useEffect(() => watchPriceBook(home.id, setPriceBook, () => {}), [home.id])
 
-  const { groups, checked } = useMemo(() => {
-    const open = items.filter((i) => !i.checked)
+  // Items added before prices were saved on them still pick up a bill price.
+  const priced = useMemo(
+    () =>
+      items.map((i) =>
+        i.price != null ? i : { ...i, ...priceFields(findPrice(priceBook, i.name, i.note)) },
+      ),
+    [items, priceBook],
+  )
+
+  const { groups, checked, estimate } = useMemo(() => {
+    const open = priced.filter((i) => !i.checked)
     const groups = CATEGORIES.map((c) => ({
       category: c,
       items: open.filter((i) => i.category === c).sort((a, b) => a.name.localeCompare(b.name)),
     })).filter((g) => g.items.length > 0)
-    const checked = items
+    const costs = open.map(estimateCost)
+    const estimate = {
+      total: costs.reduce<number>((sum, c) => sum + (c ?? 0), 0),
+      count: costs.filter((c) => c != null).length,
+      all: open.length,
+    }
+    const checked = priced
       .filter((i) => i.checked)
       .sort((a, b) => (b.checkedAt?.toMillis() ?? Infinity) - (a.checkedAt?.toMillis() ?? Infinity))
-    return { groups, checked }
-  }, [items])
+    return { groups, checked, estimate }
+  }, [priced])
 
   if (list === null) {
     return (
@@ -83,7 +101,14 @@ export function ListDetail() {
     const parsed = parseQuickAdd(quick)
     if (!parsed) return
     setQuick('')
-    report(addItem(home.id, listId, me, { ...parsed, category: guessCategory(parsed.name), note: '' }))
+    report(
+      addItem(home.id, listId, me, {
+        ...parsed,
+        category: guessCategory(parsed.name),
+        note: '',
+        ...priceFields(findPrice(priceBook, parsed.name)),
+      }),
+    )
   }
 
   const onSave = (input: ItemInput) => {
@@ -145,6 +170,14 @@ export function ListDetail() {
 
       {items.length === 0 && <p className="text-slate-500">{t('nothingHereYet')}</p>}
       {allDone && <p className="card mb-4 text-center text-lg">{t('allDone')}</p>}
+      {estimate.count > 0 && (
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+          <span className="font-semibold">{t('estTotal', { total: formatINR(estimate.total) })}</span>
+          {estimate.count < estimate.all && (
+            <span className="text-slate-500"> · {t('estTotalPartial', { count: estimate.count, all: estimate.all })}</span>
+          )}
+        </p>
+      )}
 
       <div className="grid gap-5">
         {groups.map((g) => (
@@ -157,8 +190,8 @@ export function ListDetail() {
                   item={item}
                   large={shopping}
                   onToggle={() => toggle(item)}
-                  onEdit={canEdit ? () => setEditing(item) : undefined}
-                  onCompare={() => setComparing(compareQuery(item))}
+                  onEdit={canEdit ? () => setEditing(items.find((i) => i.id === item.id) ?? item) : undefined}
+                  onCompare={() => setComparing(item)}
                 />
               ))}
             </ul>
@@ -177,7 +210,12 @@ export function ListDetail() {
             </div>
             <ul className="divide-y divide-slate-100 opacity-70 dark:divide-slate-800">
               {checked.map((item) => (
-                <ItemRow key={item.id} item={item} onToggle={() => toggle(item)} onEdit={canEdit ? () => setEditing(item) : undefined} />
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  onToggle={() => toggle(item)}
+                  onEdit={canEdit ? () => setEditing(items.find((i) => i.id === item.id) ?? item) : undefined}
+                />
               ))}
             </ul>
           </section>
@@ -218,6 +256,7 @@ export function ListDetail() {
           setEditing(null)
         }}
         onSave={onSave}
+        priceBook={priceBook}
         onDelete={
           editing
             ? () => {
@@ -228,7 +267,12 @@ export function ListDetail() {
         }
       />
 
-      <CompareSheet open={comparing !== null} query={comparing ?? ''} onClose={() => setComparing(null)} />
+      <CompareSheet
+        open={comparing !== null}
+        item={comparing}
+        priceBook={priceBook}
+        onClose={() => setComparing(null)}
+      />
 
       {list && (
         <ListMenu
@@ -298,6 +342,7 @@ function ItemRow({
 }) {
   const { t } = useI18n()
   const qty = formatQty(item)
+  const cost = estimateCost(item)
   return (
     <li className="flex items-center gap-2 py-1">
       <button
@@ -319,7 +364,12 @@ function ItemRow({
           {item.name} {qty && <span className="text-slate-500">{qty}</span>}
         </span>
         <span className="block truncate text-xs text-slate-500">
-          {[item.note, item.checked && item.checkedBy ? t('boughtBy', { name: item.checkedBy.name }) : t('addedBy', { name: item.addedBy?.name ?? '' })]
+          {[
+            item.note,
+            item.price != null
+              ? `${formatINR(cost ?? item.price)}${cost == null && item.priceUnit ? `/${item.priceUnit}` : ''}${item.priceStore ? ` @ ${item.priceStore}` : ''}`
+              : '',
+            item.checked && item.checkedBy ? t('boughtBy', { name: item.checkedBy.name }) : t('addedBy', { name: item.addedBy?.name ?? '' })]
             .filter(Boolean)
             .join(' · ')}
         </span>

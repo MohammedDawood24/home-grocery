@@ -164,6 +164,14 @@ const en = {
   // Compare sheet
   searchResultsNewTab: 'Search results open in a new tab',
   lastPaidOffline: 'Last paid offline',
+  priceLabel: 'Price (₹ per unit)',
+  priceStoreLabel: 'Shop',
+  priceFromBill: 'Filled from your bill: {price} at {store} on {date}',
+  useLastPaid: 'Use last paid: {price} at {store}',
+  noPastPrice: 'No past price for this item yet. Type one, or scan a bill.',
+  compareOnline: 'Compare online',
+  estTotal: 'Estimated total: {total}',
+  estTotalPartial: '{count} of {all} items priced',
   noPriceRecorded: 'No price recorded. Upload a bill on the Bills tab to track offline prices.',
 
   // Purchase history

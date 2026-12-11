@@ -1,6 +1,7 @@
 import { getAI, getGenerativeModel, GoogleAIBackend, type GenerativeModel } from 'firebase/ai'
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app'
 import { app, appCheckConfigured } from './firebase'
+import en from '../i18n/en'
 
 function makeModel(firebaseApp: FirebaseApp): GenerativeModel {
   const ai = getAI(firebaseApp, { backend: new GoogleAIBackend() })
@@ -25,6 +26,22 @@ function getFallbackModel(): GenerativeModel {
     fallbackModel = makeModel(fallbackApp)
   }
   return fallbackModel
+}
+
+/**
+ * A bill-scanning error the UI can show in the user's language: `key` is a
+ * translation key and `details` is the raw Firebase message, if any.
+ */
+export class BillScanError extends Error {
+  key: 'appCheckBlocked' | 'appCheckMissing' | 'geminiQuotaReached'
+  details?: string
+
+  constructor(key: BillScanError['key'], details?: string) {
+    super(en[key].replace('{details}', details ?? ''))
+    this.name = 'BillScanError'
+    this.key = key
+    this.details = details
+  }
 }
 
 const isAppCheckError = (e: unknown) => /app.?check/i.test((e as Error)?.message ?? '')
@@ -98,15 +115,10 @@ export async function parseBillImage(base64Data: string, mimeType: string, listI
   } catch (e) {
     const msg = (e as Error).message ?? ''
     if (isAppCheckError(e)) {
-      throw new Error(
-        (appCheckConfigured
-          ? 'Bill scanning was blocked by Firebase App Check. Check that this site is allowed in your reCAPTCHA key and the secret key is registered in Firebase App Check.'
-          : 'Bill scanning needs Firebase App Check. Add VITE_RECAPTCHA_SITE_KEY (see .env.example) and redeploy.') +
-          ` (Details: ${msg})`,
-      )
+      throw new BillScanError(appCheckConfigured ? 'appCheckBlocked' : 'appCheckMissing', msg)
     }
     if (/quota|429|resource.exhausted/i.test(msg)) {
-      throw new Error('Free Gemini limit reached for now. Please try again in a minute.')
+      throw new BillScanError('geminiQuotaReached')
     }
     throw e
   }

@@ -31,7 +31,9 @@ export function Onboarding() {
     } catch (e: unknown) {
       const err = e as { code?: string; message?: string }
       if (err.code === 'permission-denied') {
-        setError('Permission denied. The home owner may need to update security rules.')
+        setError('Permission denied. Please ask the home owner to update the app.')
+      } else if (err.code === 'not-found') {
+        setError('That Home no longer exists.')
       } else if (err.code === 'unavailable' || err.message?.includes('Failed to fetch')) {
         setError('Could not reach the server. Please check your internet connection and try again.')
       } else {

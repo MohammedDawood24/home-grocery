@@ -139,3 +139,4 @@ Then open your Vercel URL on your phone and add it to the home screen.
 | `npm run build` | Type check and production build (with service worker) |
 | `npm run preview` | Serve the production build |
 | `npm run lint` | oxlint |
+

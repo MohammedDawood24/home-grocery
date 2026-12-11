@@ -1,5 +1,5 @@
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai'
-import { app } from './firebase'
+import { app, appCheckConfigured } from './firebase'
 
 const ai = getAI(app, { backend: new GoogleAIBackend() })
 
@@ -46,10 +46,26 @@ Rules:
 - If the bill is not readable or not a grocery bill, return {"storeName":"","date":"","items":[],"total":0}.`
 
 export async function parseBillImage(base64Data: string, mimeType: string): Promise<ParsedBill> {
-  const result = await model.generateContent([
-    PROMPT,
-    { type: 'inlineData' as const, inlineData: { data: base64Data, mimeType } },
-  ])
+  let result
+  try {
+    result = await model.generateContent([
+      PROMPT,
+      { type: 'inlineData' as const, inlineData: { data: base64Data, mimeType } },
+    ])
+  } catch (e) {
+    const msg = (e as Error).message ?? ''
+    if (/app check/i.test(msg)) {
+      throw new Error(
+        appCheckConfigured
+          ? 'Bill scanning was blocked by Firebase App Check. Check that this site is allowed in your reCAPTCHA key and the key is registered in Firebase App Check.'
+          : 'Bill scanning needs Firebase App Check. Add VITE_RECAPTCHA_SITE_KEY (see .env.example) and redeploy.',
+      )
+    }
+    if (/quota|429|resource.exhausted/i.test(msg)) {
+      throw new Error('Free Gemini limit reached for now. Please try again in a minute.')
+    }
+    throw e
+  }
   const text = result.response.text()
   return JSON.parse(text) as ParsedBill
 }

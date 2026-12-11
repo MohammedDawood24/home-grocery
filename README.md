@@ -135,3 +135,19 @@ Then open your Vercel URL on your phone and add it to the home screen.
 | `npm run build` | Type check and production build (with service worker) |
 | `npm run preview` | Serve the production build |
 | `npm run lint` | oxlint |
+
+## Bill scanning (free Gemini)
+
+Bill scanning calls Gemini through Firebase AI Logic with the **Gemini Developer API**
+backend, which is free on the Spark plan (rate-limited, no card needed). Firebase
+requires App Check for it, so set up the free reCAPTCHA v3 provider once:
+
+1. Create a **reCAPTCHA v3** key at https://www.google.com/recaptcha/admin/create.
+   Add your Vercel domain(s) and `localhost` as domains.
+2. Firebase console > **Security > App Check > Apps** > your web app > **reCAPTCHA**:
+   paste the **secret key** and save.
+3. In Vercel > Project > Settings > Environment Variables, add
+   `VITE_RECAPTCHA_SITE_KEY` = the **site key**, then redeploy.
+4. Local dev: run once, copy the debug token App Check prints in the browser console
+   (or make one in **Manage debug tokens**), and put it in `.env.local` as
+   `VITE_APPCHECK_DEBUG_TOKEN`.

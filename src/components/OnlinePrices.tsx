@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../context/I18nContext'
-import { formatINR } from '../lib/prices'
+import { formatINR, storeSearchLinks } from '../lib/prices'
 
 interface Offer {
   title: string
@@ -8,7 +8,7 @@ interface Offer {
   url: string
 }
 interface StoreResult {
-  store: 'Amazon' | 'Flipkart'
+  store: 'Flipkart'
   searchUrl: string
   offers: Offer[]
   error?: string
@@ -17,7 +17,10 @@ interface StoreResult {
 // Results already fetched this session, so reopening an item is instant.
 const cache = new Map<string, StoreResult[]>()
 
-/** Live Amazon and Flipkart prices for an item, read by the /api/compare route. */
+/**
+ * Live Flipkart prices for an item, read by the /api/compare route, and a
+ * button to Amazon's search page (Amazon blocks automated price checks).
+ */
 export function OnlinePrices({ query, delay = 0 }: { query: string; delay?: number }) {
   const { t } = useI18n()
   const q = query.trim().toLowerCase()
@@ -48,16 +51,14 @@ export function OnlinePrices({ query, delay = 0 }: { query: string; delay?: numb
   const results = cache.get(q) ?? (answer?.q === q ? answer.results : undefined)
 
   if (!q) return null
-  if (results === undefined) {
-    return <p className="text-sm text-slate-500">{t('checkingOnlinePrices')}</p>
-  }
-  if (results === null) {
-    return <p className="text-sm text-slate-500">{t('onlinePricesFailed')}</p>
-  }
+  const amazon = storeSearchLinks(query).find((l) => l.store === 'Amazon')!
 
   return (
     <div className="grid gap-3">
-      {results.map((r) => (
+      {results === undefined && <p className="text-sm text-slate-500">{t('checkingOnlinePrices')}</p>}
+      {results === null && <p className="text-sm text-slate-500">{t('onlinePricesFailed')}</p>}
+      {/* Older cached answers may still carry an Amazon entry; show Flipkart only. */}
+      {results?.filter((r) => r.store === 'Flipkart').map((r) => (
         <div key={r.store} className="card p-3">
           <span className="mb-1 block font-semibold">{r.store}</span>
           {r.offers.length === 0 ? (
@@ -86,6 +87,9 @@ export function OnlinePrices({ query, delay = 0 }: { query: string; delay?: numb
           )}
         </div>
       ))}
+      <a href={amazon.url} target="_blank" rel="noopener noreferrer" className="btn-secondary w-full">
+        {t('checkOnAmazon')} ↗
+      </a>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 // Vercel Function: GET /api/compare?q=amul+milk
-// Reads the public Amazon.in and Flipkart search pages for an item and returns
-// the first few products with prices. No paid API: it is plain page reading,
+// Reads the public Flipkart search page for an item and returns the first few
+// products with prices. Amazon refuses automated requests, so the app links to
+// Amazon's search page instead of reading it. No paid API: it is plain page reading,
 // so a store can change its page or block the request at any time. When that
 // happens the store comes back with an error and the app shows a search link.
 
@@ -11,7 +12,7 @@ export interface OnlineOffer {
 }
 
 export interface StoreResult {
-  store: 'Amazon' | 'Flipkart'
+  store: 'Flipkart'
   searchUrl: string
   offers: OnlineOffer[]
   error?: string
@@ -53,29 +54,6 @@ async function fetchPage(url: string) {
   } finally {
     clearTimeout(timer)
   }
-}
-
-export function parseAmazon(html: string): OnlineOffer[] {
-  const offers: OnlineOffer[] = []
-  const cards = html.split('data-component-type="s-search-result"').slice(1)
-  for (const card of cards) {
-    if (/AdHolder|s-sponsored-label|>Sponsored</.test(card.slice(0, 4000))) continue
-    const h2 = card.match(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/)
-    const label = h2?.[1].match(/aria-label="([^"]+)"/)?.[1]
-    const title = decode(label ?? h2?.[2] ?? '')
-    const price = card.match(/class="a-offscreen">\s*₹\s*([\d,]+(?:\.\d+)?)/)?.[1]
-    const href =
-      card.match(/<a[^>]+href="(\/[^"]*\/dp\/[^"]+)"/)?.[1] ??
-      card.match(/<a[^>]+class="[^"]*a-link-normal[^"]*"[^>]+href="(\/[^"]+)"/)?.[1]
-    if (!title || !price) continue
-    offers.push({
-      title,
-      price: toNumber(price),
-      url: href ? `https://www.amazon.in${decode(href)}` : '',
-    })
-    if (offers.length >= MAX_OFFERS) break
-  }
-  return offers
 }
 
 export function parseFlipkart(html: string): OnlineOffer[] {
@@ -126,7 +104,6 @@ export async function GET(request: Request) {
   const enc = encodeURIComponent(q)
 
   const results = await Promise.all([
-    lookup('Amazon', `https://www.amazon.in/s?k=${enc}`, parseAmazon),
     lookup('Flipkart', `https://www.flipkart.com/search?q=${enc}`, parseFlipkart),
   ])
 

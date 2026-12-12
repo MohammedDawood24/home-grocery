@@ -118,10 +118,10 @@ function Picker({ homeId, list, lists, current, onAdd }: Omit<Props, 'open' | 'o
                       onChange={() => toggle(p.key)}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate">
+                      <span className="block break-words">
                         {p.name} <span className="text-slate-500">{p.quantity} {p.unit}</span>
                       </span>
-                      <span className="block truncate text-xs text-slate-500">
+                      <span className="block break-words text-xs text-slate-500">
                         {[
                           p.note,
                           p.price != null ? `${formatINR(p.price)}${p.priceUnit ? `/${p.priceUnit}` : ''}${p.priceStore ? ` @ ${p.priceStore}` : ''}` : '',

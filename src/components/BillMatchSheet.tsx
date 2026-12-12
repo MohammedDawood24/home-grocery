@@ -256,8 +256,8 @@ export function BillMatchSheet({ open, listId, listName, items, onClose }: Props
                 return (
                   <li key={item.id} className="flex items-center gap-2 rounded-xl bg-brand-50 p-2 dark:bg-brand-900/20">
                     <div className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{item.name}</span>
-                      <span className="block truncate text-xs text-slate-500">
+                      <span className="block break-words font-medium">{item.name}</span>
+                      <span className="block break-words text-xs text-slate-500">
                         {t('onBillAs', { name: line.name })}
                         {item.checked ? ` · ${t('alreadyTicked')}` : ''}
                       </span>
@@ -294,7 +294,7 @@ export function BillMatchSheet({ open, listId, listName, items, onClose }: Props
               <ul className="grid gap-2">
                 {unmatched.map((item) => (
                   <li key={item.id} className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                    <span className="min-w-0 flex-1 break-words">{item.name}</span>
                     {spareLines.length > 0 && (
                       <select
                         className="input w-40 px-2 py-1 text-sm"
@@ -332,7 +332,7 @@ export function BillMatchSheet({ open, listId, listName, items, onClose }: Props
                         checked={extras.has(idx)}
                         onChange={() => toggleExtra(idx)}
                       />
-                      <span className="min-w-0 flex-1 truncate">{bill.items[idx].name}</span>
+                      <span className="min-w-0 flex-1 break-words">{bill.items[idx].name}</span>
                       <span className="text-sm text-slate-500">{priceLabel(idx)}</span>
                     </label>
                   </li>

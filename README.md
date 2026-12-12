@@ -63,6 +63,7 @@ homes/{homeId}/lists/{listId}  name, createdBy, createdAt, closed, closedBy, clo
 invites/{code}                 homeId, createdBy, expiresAt, usedBy
 communityPrices/{pincode}/items/{homeId}_{item}_{shop}
                                name, unitPrice, unit, storeName, date, homeId, uid, purchaseId
+admins/{uid}                   email, name (who can open /admin; created by hand, never by the app)
 ```
 
 Clients can never add themselves to a Home. Joining goes through the `joinHome`
@@ -136,6 +137,25 @@ npx firebase-tools deploy --only firestore,functions
 ```
 
 Then open your Vercel URL on your phone and add it to the home screen.
+
+## Admin reports (`/admin`)
+
+`https://<your-site>/admin` is a separate, read-only reports area: homes, users, lists
+(active, completed, empty), popular items, categories, bills by month, top stores, and
+community price data across homes. It uses its own email/password session, separate from
+the household Google sign-in.
+
+To add an admin:
+
+1. **Firebase console > Authentication > Sign-in method**: enable **Email/Password**.
+2. **Authentication > Users > Add user**: enter the admin's email and password. Copy the
+   new user's **User UID**.
+3. **Firestore Database > Start collection** `admins`. Set the **Document ID** to that
+   UID (it must be the UID, not the email) and add a field such as `email` (string).
+4. Deploy the rules so admins can read across homes: `firebase deploy --only firestore:rules`.
+
+To remove an admin, delete their `admins/{uid}` document. Clients can never write to
+`admins`, so nobody can make themselves an admin from the app.
 
 ## Scripts
 

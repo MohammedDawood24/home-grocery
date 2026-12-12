@@ -56,6 +56,24 @@ service cloud.firestore {
         && d.updatedAt == request.time;
     }
 
+    // App admins (the /admin reports area) are listed in admins/{uid}. Admin
+    // docs are created by hand in the Firebase console; clients can never
+    // write them. Admins get read-only access to everything for reporting.
+    function isAppAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // Read-only access for app admins, including collection-group queries
+    // (lists, items, purchases, priceBook, favorites across all homes).
+    match /{path=**}/{collectionId}/{docId} {
+      allow read: if isAppAdmin();
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
     }

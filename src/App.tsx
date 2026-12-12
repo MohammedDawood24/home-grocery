@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { HomeProvider, useHome } from './context/HomeContext'
@@ -12,6 +13,10 @@ import { PricesPage } from './pages/PricesPage'
 import { PurchaseHistory } from './pages/PurchaseHistory'
 import { BillUpload } from './pages/BillUpload'
 import { SignIn } from './pages/SignIn'
+
+// The admin area is a separate bundle with its own email/password session, so
+// household users never download it and the two sign-ins never mix.
+const AdminApp = lazy(() => import('./admin/AdminApp'))
 
 function Splash() {
   const { t } = useI18n()
@@ -77,14 +82,28 @@ function Gate() {
   )
 }
 
+function Root() {
+  const { pathname } = useLocation()
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <Suspense fallback={<div className="flex min-h-full items-center justify-center text-slate-500">Loading…</div>}>
+        <AdminApp />
+      </Suspense>
+    )
+  }
+  return (
+    <I18nProvider>
+      <AuthProvider>
+        <Gate />
+      </AuthProvider>
+    </I18nProvider>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <I18nProvider>
-        <AuthProvider>
-          <Gate />
-        </AuthProvider>
-      </I18nProvider>
+      <Root />
     </BrowserRouter>
   )
 }

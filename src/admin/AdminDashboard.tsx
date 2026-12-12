@@ -63,7 +63,7 @@ function ReportView({ r }: { r: Report }) {
     <>
       <p className="text-xs text-slate-500">Updated {timeFmt.format(r.generatedAt)}</p>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         <Stat label="Homes" value={num.format(t.homes)} />
         <Stat label="Users" value={num.format(t.users)} hint="Unique members across homes" />
         <Stat label="Lists" value={num.format(t.lists)} />
@@ -71,19 +71,22 @@ function ReportView({ r }: { r: Report }) {
         <Stat label="Bills uploaded" value={num.format(t.bills)} />
         <Stat label="Spend on bills" value={formatINR(t.spend)} hint={t.bills ? `Avg ${formatINR(avgBill)} per bill` : undefined} />
         <Stat label="Favorites saved" value={num.format(t.favorites)} />
-        <Stat label="Price book entries" value={num.format(t.pricedItems)} />
+        <Stat label="Price book entries" value={num.format(t.pricedItems)} hint="Per-home prices from bills" />
+        <Stat label="Shared prices" value={num.format(t.sharedPrices)} hint={`Across ${num.format(t.pincodes)} pincodes`} />
         <Stat label="Invites created" value={num.format(t.invites)} hint={`${num.format(t.invitesUsed)} used`} />
         <Stat label="Avg members / home" value={t.homes ? (r.roles.reduce((s, x) => s + x.value, 0) / t.homes).toFixed(1) : '0'} />
         <Stat label="Avg items / list" value={t.lists ? (t.items / t.lists).toFixed(1) : '0'} />
         <Stat label="Avg bills / home" value={t.homes ? (t.bills / t.homes).toFixed(1) : '0'} />
+        <Stat label="Completed lists" value={num.format(r.lists.closed)} hint={t.lists ? `${Math.round((r.lists.closed / t.lists) * 100)}% of lists` : undefined} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Lists by status" note="Active: has items still to buy. Completed: every item ticked. Empty: no items.">
+        <Panel title="Lists by status" note="Completed: closed when the last item was ticked. All ticked: every item ticked but not closed. Active: items still to buy. Empty: no items.">
           <Bars
             rows={[
               { label: 'Active', value: r.lists.active },
-              { label: 'Completed', value: r.lists.completed },
+              { label: 'Completed', value: r.lists.closed },
+              { label: 'All ticked', value: r.lists.allTicked },
               { label: 'Empty', value: r.lists.empty },
             ]}
           />
@@ -137,23 +140,24 @@ function ReportView({ r }: { r: Report }) {
 
       <Panel
         title="Community price data"
-        note="Latest price each home paid, from uploaded bills, grouped by item and unit. Sorted by how many homes track the item."
+        note="Prices homes share with others in the same pincode, from uploaded bills, grouped by item and unit. Sorted by how many homes report the item."
       >
         {r.prices.length === 0 ? (
           <Empty>No prices yet. They appear once bills are uploaded.</Empty>
         ) : (
           <Table
-            head={['Item', 'Unit', 'Homes', 'Lowest', 'Average', 'Highest', 'Cheapest at']}
+            head={['Item', 'Unit', 'Pincodes', 'Homes', 'Lowest', 'Average', 'Highest', 'Cheapest at']}
             rows={r.prices.map((p) => [
               p.name,
               p.unit || '—',
+              num.format(p.pincodes),
               num.format(p.homes),
               formatINR(p.min),
               formatINR(p.avg),
               formatINR(p.max),
               p.cheapestStore || '—',
             ])}
-            numeric={[2, 3, 4, 5]}
+            numeric={[2, 3, 4, 5, 6]}
           />
         )}
       </Panel>

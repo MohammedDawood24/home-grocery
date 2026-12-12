@@ -184,7 +184,7 @@ export function ListDetail() {
         <button className="-ml-2 h-10 w-10 rounded-full text-xl" aria-label={t('backToLists')} onClick={() => navigate('/')}>
           ←
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">{list?.name ?? '…'}</h1>
+        <h1 className="min-w-0 flex-1 break-words text-2xl font-bold">{list?.name ?? '…'}</h1>
         <button
           className={`rounded-full px-3 py-1.5 text-sm font-medium ${shopping ? 'bg-brand-700 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}
           onClick={() => {
@@ -289,7 +289,7 @@ export function ListDetail() {
         </p>
       )}
 
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         {groups.map((g) => (
           <section key={g.category}>
             <h2 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.category}</h2>
@@ -502,10 +502,10 @@ function ItemRow({
         </span>
       </button>
       <button className="min-w-0 flex-1 py-2 text-left" onClick={onEdit} disabled={!onEdit}>
-        <span className={`block truncate ${large ? 'text-xl' : 'text-base'} ${item.checked ? 'line-through' : ''}`}>
+        <span className={`block break-words ${large ? 'text-xl' : 'text-base'} ${item.checked ? 'line-through' : ''}`}>
           {item.name} {qty && <span className="text-slate-500">{qty}</span>}
         </span>
-        <span className="block truncate text-xs text-slate-500">
+        <span className="block break-words text-xs text-slate-500">
           {[
             item.note,
             item.price != null

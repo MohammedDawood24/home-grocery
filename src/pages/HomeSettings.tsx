@@ -68,7 +68,7 @@ export function HomeSettings() {
                   {m.displayName[0]?.toUpperCase()}
                 </span>
               )}
-              <span className="flex-1 truncate">
+              <span className="min-w-0 flex-1 break-words">
                 {m.displayName}
                 {uid === me.uid && <span className="text-slate-500"> {t('you')}</span>}
               </span>
